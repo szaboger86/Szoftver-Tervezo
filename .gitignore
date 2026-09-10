@@ -37,13 +37,9 @@ build/
 Projektek/
 
 
-
-# Szoftver által tárolt beállítások
-settings.json
-
-
-# Szoftver által tárolt beállítások
-settings.json
+# Szoftver által tárolt beállítások (az app saját, gyökérben lévő
+# beállítás-fájlja - NEM a .vscode/settings.json, azt nem zárja ki)
+/settings.json
 
 # Naplófájlok
 *.log
