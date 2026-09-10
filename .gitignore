@@ -5,12 +5,7 @@ __pycache__/
 *.pyc
 
 
-# VS Code projekt-beállítások
-# (a settings.json-t mégis megtartjuk, mert hasznos megosztani a csapat/jövőbeli én számára,
-# de a személyes/gépspecifikus cuccokat kizárjuk)
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
+
 
 
 # Virtuális környezet
