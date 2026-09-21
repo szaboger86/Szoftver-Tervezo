@@ -1,0 +1,573 @@
+/* ================================================================================
+   Tervező – sötét téma
+   A light.qss szerkezetét követi, sötét alapszínekkel és ugyanazzal a
+   semleges kék accent-színnel (#4c7bd9), hogy a két téma összhangban legyen.
+   ================================================================================ */
+
+* {
+    outline: none;
+}
+
+QWidget {
+    background-color: #232529;
+    color: #dcddde;
+    font-size: 13px;
+}
+/* ---------- Fő ablak / dialógusok ---------- */
+
+QMainWindow, QDialog {
+    background-color: #48494b;
+}
+
+
+/* ---------- Gombok ---------- */
+
+QPushButton {
+    background-color: #2f3136;
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: #dcddde;
+}
+
+QPushButton:hover {
+    background-color: #35373c;
+    border-color: #4a4d55;
+}
+
+QPushButton:pressed {
+    background-color: #26282c;
+}
+
+QPushButton:disabled {
+    color: #6b6e76;
+    background-color: #26272b;
+    border-color: #34363a;
+}
+
+QPushButton:default {
+    background-color: #4c7bd9;
+    border-color: #4c7bd9;
+    color: #ffffff;
+}
+
+QPushButton:default:hover {
+    background-color: #3f68bd;
+    border-color: #3f68bd;
+}
+
+QPushButton:default:pressed {
+    background-color: #32529c;
+}
+
+/* ---------- Beviteli mezők ---------- */
+
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QDateTimeEdit {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    padding: 4px 8px;
+    selection-background-color: #3a3d44;
+    selection-color: #ffffff;
+}
+
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus,
+QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QDateTimeEdit:focus {
+    border: 1px solid #6b8fd6;
+}
+
+QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {
+    background-color: #26272b;
+    color: #6b6e76;
+}
+
+/* ---------- ComboBox ---------- */
+
+QComboBox {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+QComboBox:hover {
+    border-color: #4a4d55;
+}
+
+QComboBox:focus {
+    border: 1px solid #6b8fd6;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 22px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    selection-background-color: #3a3d44;
+    selection-color: #ffffff;
+    outline: none;
+}
+
+/* ---------- CheckBox / RadioButton ---------- */
+
+QCheckBox, QRadioButton {
+    spacing: 8px;
+}
+
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #4a4d55;
+    background-color: #2b2d31;
+}
+
+QCheckBox::indicator {
+    border-radius: 4px;
+}
+
+QRadioButton::indicator {
+    border-radius: 8px;
+}
+
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {
+    border-color: #6b8fd6;
+}
+
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+    background-color: #4c7bd9;
+    border-color: #4c7bd9;
+}
+
+/* ---------- Listák / fák / táblázatok ---------- */
+
+QListWidget, QTreeWidget, QTableWidget, QListView, QTreeView, QTableView {
+    background-color: #26272b;
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    alternate-background-color: #2b2d31;
+}
+
+QListWidget::item, QTreeWidget::item, QTableWidget::item {
+    padding: 4px;
+}
+
+QListWidget::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected,
+QListView::item:selected, QTreeView::item:selected, QTableView::item:selected {
+    background-color: #3a3d44;
+    color: #ffffff;
+}
+
+QListWidget::item:hover, QTreeWidget::item:hover, QTableWidget::item:hover {
+    background-color: #2f3136;
+}
+
+/* A Beállítások bal oldali kategória-fája navigációs jellegű, nem
+   adatlista - halványabb kijelölést kap, mint az általános fák/listák. */
+#SettingsCategoryTree::item:selected {
+    background-color: #3a3d44;
+    color: #ffffff;
+    border-radius: 4px;
+}
+
+#SettingsCategoryTree::item:hover {
+    background-color: #2f3136;
+}
+
+QHeaderView::section {
+    background-color: #2b2d31;
+    border: none;
+    border-bottom: 1px solid #3f4147;
+    padding: 6px;
+    font-weight: 600;
+}
+
+/* ---------- Tabok ---------- */
+
+QTabWidget::pane {
+    border: 2px solid #4a4d55;
+    border-bottom: 2px solid #16171a;
+    border-radius: 6px;
+    background-color: #26272b;
+    top: -1px;
+}
+
+QTabBar::tab {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 6px 14px;
+    margin-right: 2px;
+}
+
+QTabBar::tab:selected {
+    background-color: #26272b;
+    font-weight: 600;
+}
+
+QTabBar::tab:hover:!selected {
+    background-color: #35373c;
+}
+
+/* Görgető nyilak, ha a tabsor nem fér ki */
+QTabBar QToolButton {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-radius: 4px;
+}
+
+QTabBar QToolButton:hover {
+    background-color: #3a3d44;
+    border-color: #4a4d55;
+}
+
+QTabBar QToolButton:pressed {
+    background-color: #45484f;
+}
+
+QTabBar QToolButton:disabled {
+    background-color: #26272b;
+    border-color: #34363a;
+}
+
+QTabBar QToolButton::left-arrow {
+    image: url({{TAB_ARROW_LEFT}});
+    width: 12px;
+    height: 12px;
+}
+
+QTabBar QToolButton::right-arrow {
+    image: url({{TAB_ARROW_RIGHT}});
+    width: 12px;
+    height: 12px;
+}
+
+/* ---------- ScrollBar ---------- */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #4a4d55;
+    border-radius: 5px;
+    min-height: 24px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #5a5d66;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0;
+}
+
+QScrollBar::handle:horizontal {
+    background: #4a4d55;
+    border-radius: 5px;
+    min-width: 24px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background: #5a5d66;
+}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0;
+}
+
+/* ---------- GroupBox ---------- */
+
+QGroupBox {
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    margin-top: 12px;
+    padding-top: 8px;
+    font-weight: 600;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 4px;
+}
+
+/* ---------- MenuBar / Menu ---------- */
+
+QMenuBar {
+    background-color: #26272b;
+    border-bottom: 1px solid #3f4147;
+    padding: 2px 4px;
+}
+
+QMenuBar::item {
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+QMenuBar::item:selected {
+    background-color: #35373c;
+}
+
+/*------- Menüpont kijelölése*/
+
+QMenuBar::item:pressed {
+    background-color: #3a3d44;
+    color: #ffffff;
+}
+
+QMenu {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+QMenu::item {
+    padding: 6px 24px 6px 12px;
+    border-radius: 4px;
+}
+
+QMenu::item:selected {
+    background-color: #3a3d44;
+    color: #ffffff;
+}
+
+QMenu::separator {
+    height: 1px;
+    background: #3f4147;
+    margin: 4px 8px;
+}
+
+/* ---------- StatusBar ---------- */
+
+QStatusBar {
+    background-color: #26272b;
+    border-top: 1px solid #3f4147;
+    padding: 2px 4px;
+}
+
+#NextTaskLabel:hover {
+    background-color: #35373c;
+}
+
+/* ---------- ToolBar ---------- */
+
+QToolBar {
+    background-color: #26272b;
+    border: none;
+    border-bottom: 1px solid #3f4147;
+    spacing: 4px;
+    padding: 6px 8px;
+}
+
+QToolButton {
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+QToolButton:hover {
+    background-color: #35373c;
+}
+
+QToolButton:pressed {
+    background-color: #3a3d44;
+}
+
+/* ---------- Splitter ---------- */
+
+QSplitter::handle {
+    background-color: #3f4147;
+}
+
+QSplitter::handle:horizontal {
+    width: 2px;
+}
+
+QSplitter::handle:vertical {
+    height: 2px;
+}
+
+/* ---------- ProgressBar ---------- */
+
+QProgressBar {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-radius: 6px;
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    background-color: #4c7bd9;
+    border-radius: 5px;
+}
+
+
+
+
+
+/* ---------- Projekt-kártya (főablak rács) ---------- */
+
+#ProjectCard {
+    background-color: #2f3136;
+    border: 1px solid #3f4147;
+    border-radius: 8px;
+}
+
+#ProjectCard:hover {
+    border-color: #6b8fd6;
+}
+
+#ProjectCard QLabel {
+    background-color: transparent;
+}
+
+
+
+/* ---------- Lebegő StatusLegendWidget kártya ---------- */
+
+#StatusLegendWidget {
+    background-color: #2f3136;
+    border: 1px solid #3f4147;
+    border-radius: 8px;
+}
+
+#StatusLegendWidget QLabel {
+    background-color: transparent;
+}
+
+
+
+
+
+
+
+
+
+
+/* ---------- Feladat-áttekintő popup (statusbar) ---------- */
+
+#TaskOverviewPopup {
+    background-color: transparent;
+    border: none;
+}
+
+#TaskOverviewCard {
+    background-color: #2b2d31;
+    border: 1px solid #3f4147;
+    border-radius: 8px;
+}
+
+
+
+#TaskOverviewHeader {
+    background-color: #3a3d44;
+    color: #ffffff;
+    font-weight: bold;
+    padding: 8px 12px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+
+
+#TaskOverviewRow {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+#TaskOverviewRow:hover {
+    background-color: #35373c;
+    border: 1px solid transparent;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------- ToolTip ---------- */
+
+QToolTip {
+    background-color: #101113;
+    color: #ffffff;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+
+/* ---------- Lebegő StatusLegendWidget ---------- */
+
+#StatusLegendIconButton {
+    background-color: transparent;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    color: #dcddde;
+    padding: 0;
+}
+
+#StatusLegendIconButton:hover {
+    background-color: #35373c;
+}
+
+#StatusLegendIconButton:pressed {
+    background-color: #3a3d44;
+}
+
+
+
+/* ---------- Névjegy – kiadási csatorna jelvény ---------- */
+
+#ChannelBadgeStable {
+    color: #2ecc71;
+    font-weight: bold;
+    border: 1px solid #2ecc71;
+    border-radius: 4px;
+    padding: 3px 10px;
+}
+
+#ChannelBadgePreview {
+    color: #e0685a;
+    font-weight: bold;
+    border: 1px solid #e0685a;
+    border-radius: 4px;
+    padding: 3px 10px;
+}
+
+
+
+
+#TopInProgressLabel {
+    color: #6fcf73;
+    font-weight: 600;
+}
+
+#InProgressBar {
+    background-color: #1c2a1c;
+}

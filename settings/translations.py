@@ -29,6 +29,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.category.general": {"hu": "Általános", "en": "General"},
     "settings.category.appearance": {"hu": "Megjelenés", "en": "Appearance"},
     "settings.category.language": {"hu": "Nyelv", "en": "Language"},
+    "settings.category.theme": {"hu": "Téma", "en": "Theme"},
     "settings.category.tasks": {"hu": "Feladatok", "en": "Tasks"},
     "settings.general.view_mode.label": {
         "hu": "Projekt megnyitás módja:",
@@ -37,6 +38,9 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.language.label": {"hu": "Nyelv:", "en": "Language:"},
     "settings.language.hungarian": {"hu": "Magyar", "en": "Hungarian"},
     "settings.language.english": {"hu": "English", "en": "English"},
+    "settings.theme.label": {"hu": "Téma:", "en": "Theme:"},
+    "settings.theme.light": {"hu": "Világos", "en": "Light"},
+    "settings.theme.dark": {"hu": "Sötét", "en": "Dark"},
     "settings.placeholder.general": {
         "hu": "Általános beállítások – hamarosan.",
         "en": "General settings – coming soon.",

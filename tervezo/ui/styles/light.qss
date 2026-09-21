@@ -415,6 +415,44 @@ QProgressBar::chunk {
 
 
 
+/* ---------- Projekt-kártya (főablak rács) ---------- */
+
+#ProjectCard {
+    background-color: #ffffff;
+    border: 1px solid #d0d3d9;
+    border-radius: 8px;
+}
+
+#ProjectCard:hover {
+    border-color: #3b82f6;
+}
+
+#ProjectCard QLabel {
+    background-color: transparent;
+}
+
+
+/* ---------- Lebegő StatusLegendWidget kártya ---------- */
+
+#StatusLegendWidget {
+    background-color: #ffffff;
+    border: 1px solid #d0d3d9;
+    border-radius: 8px;
+}
+
+#StatusLegendWidget QLabel {
+    background-color: transparent;
+}
+
+
+
+
+
+
+
+
+
+
 /* ---------- Feladat-áttekintő popup (statusbar) ---------- */
 
 #TaskOverviewPopup {

@@ -59,6 +59,13 @@ def apply_saved_language() -> None:
         set_language(lang)
 
 
+def get_theme() -> str:
+    """Visszaadja a mentett témát: 'light' vagy 'dark' (alapból 'light')."""
+    data = load_settings()
+    theme = data.get("theme")
+    return theme if theme in ("light", "dark") else "light"
+
+
 def get_project_view_mode() -> str:
     """Visszaadja a projekt-megnyitás nézetmódját: 'dialog' vagy 'sidebar'."""
     data = load_settings()
@@ -248,6 +255,11 @@ class SettingsDialog(QDialog):
         )
         self._add_child_category(
             appearance_item,
+            tr("settings.category.theme"),
+            self._build_theme_page(),
+        )
+        self._add_child_category(
+            appearance_item,
             tr("settings.category.sidebar_mode"),
             self._build_view_mode_page(),
         )
@@ -329,6 +341,21 @@ class SettingsDialog(QDialog):
             self.language_combo.setCurrentIndex(current_idx)
 
         layout.addRow(tr("settings.language.label"), self.language_combo)
+        return page
+
+    def _build_theme_page(self) -> QWidget:
+        page = QWidget()
+        layout = QFormLayout(page)
+
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem(tr("settings.theme.light"), userData="light")
+        self.theme_combo.addItem(tr("settings.theme.dark"), userData="dark")
+
+        current_idx = self.theme_combo.findData(get_theme())
+        if current_idx >= 0:
+            self.theme_combo.setCurrentIndex(current_idx)
+
+        layout.addRow(tr("settings.theme.label"), self.theme_combo)
         return page
 
     def _build_view_mode_page(self) -> QWidget:
@@ -570,12 +597,25 @@ class SettingsDialog(QDialog):
 
         return True
 
+    def _apply_theme_live(self, theme: str) -> None:
+        """Azonnal alkalmazza az új témát a futó alkalmazásra, újraindítás
+        nélkül - a QSS élőben cserélhető a már létrehozott widgeteken is.
+        """
+        from PySide6.QtWidgets import QApplication
+
+        from tervezo.ui.theme import apply_theme
+
+        app = QApplication.instance()
+        if app is not None:
+            apply_theme(app, theme)
+
     def accept(self) -> None:
         if not self._apply_project_toggle_changes():
             return
 
         selected_language = self.language_combo.currentData()
         selected_view_mode = self.view_mode_combo.currentData()
+        selected_theme = self.theme_combo.currentData()
 
         data = load_settings()
 
@@ -585,6 +625,10 @@ class SettingsDialog(QDialog):
 
         if selected_view_mode:
             data["project_view_mode"] = selected_view_mode
+
+        if selected_theme and selected_theme != data.get("theme"):
+            data["theme"] = selected_theme
+            self._apply_theme_live(selected_theme)
 
         data["close_to_tray"] = self.close_to_tray_checkbox.isChecked()
 

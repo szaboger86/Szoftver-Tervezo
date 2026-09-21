@@ -68,13 +68,7 @@ class StatusLegendWidget(QFrame):
 
     # ---------- UI ----------
     def _build_ui(self) -> None:
-        self.setStyleSheet(
-            "#StatusLegendWidget {"
-            "  background-color: #ffffff;"
-            "  border: 1px solid #d0d3d9;"
-            "  border-radius: 8px;"
-            "}"
-        )
+        
 
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(16, 8, 10, 8)
