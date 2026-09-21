@@ -394,6 +394,10 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "There are no projects yet.",
     },
     "project.task.start": {"hu": "Elkezdés", "en": "Start"},
+    "project.task.created_at": {
+        "hu": "Bekerült: {date}",
+        "en": "Added: {date}",
+    },
     # --- Formázó eszköztár ---
     "toolbar.bold": {"hu": "Félkövér", "en": "Bold"},
     "toolbar.italic": {"hu": "Dőlt", "en": "Italic"},

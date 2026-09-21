@@ -380,6 +380,11 @@ class TaskRowWidget(QWidget):
         self.label.setWordWrap(True)
         layout.addWidget(self.label, 1)
 
+        if mode == "pending" and task.created_at:
+            created_label = QLabel(tr("project.task.created_at", date=task.created_at))
+            created_label.setStyleSheet("color: #888;")
+            layout.addWidget(created_label)
+
         if mode != "done":
             details_btn = QPushButton(tr("common.details"))
             details_btn.clicked.connect(lambda: self.edit_requested.emit(self.task_id))
@@ -722,7 +727,13 @@ class TaskDetailsDialog(QDialog):
     megtekintése, nem az utólagos átírás.
     """
 
-    def __init__(self, parent: QWidget | None = None, title: str = "", html: str = ""):
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        title: str = "",
+        html: str = "",
+        created_at: str | None = None,
+    ):
         super().__init__(parent)
         self.setWindowTitle(title or tr("widgets.task_details_title"))
         self.resize(420, 320)
@@ -734,9 +745,18 @@ class TaskDetailsDialog(QDialog):
         viewer.setReadOnly(True)
         layout.addWidget(viewer, 1)
 
+        bottom_row = QHBoxLayout()
+        if created_at:
+            created_label = QLabel(tr("project.task.created_at", date=created_at))
+            created_label.setStyleSheet("color: #888;")
+            bottom_row.addWidget(created_label)
+        bottom_row.addStretch(1)
+
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        bottom_row.addWidget(buttons)
+
+        layout.addLayout(bottom_row)
 
 
 def _text_icon(

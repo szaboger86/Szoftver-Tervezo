@@ -603,6 +603,7 @@ class ProjectDetailsWidget(QWidget):
                 title=dlg.get_title(),
                 html=dlg.get_html(),
                 status=TaskStatus.PENDING,
+                created_at=datetime.now().strftime("%Y.%m.%d"),  # noqa: DTZ005 (helyi dátum kell)
             )
         )
         self.new_task_edit.clear()
@@ -613,6 +614,7 @@ class ProjectDetailsWidget(QWidget):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
 
+        created_at = datetime.now().strftime("%Y.%m.%d")  # noqa: DTZ005 (helyi dátum kell)
         for item in dlg.selected_template_items():
             new_id = self.storage.next_task_id(self.tasks)
             self.tasks.append(
@@ -622,6 +624,7 @@ class ProjectDetailsWidget(QWidget):
                     html=item["title"],
                     status=TaskStatus.PENDING,
                     template_id=item["id"],
+                    created_at=created_at,
                 )
             )
 
@@ -661,7 +664,9 @@ class ProjectDetailsWidget(QWidget):
         task = next((t for t in self.tasks if t.id == task_id), None)
         if not task:
             return
-        dlg = TaskDetailsDialog(self, title=task.title, html=task.html)
+        dlg = TaskDetailsDialog(
+            self, title=task.title, html=task.html, created_at=task.created_at
+        )
         dlg.exec()
 
     def _on_task_delete(self, task_id: int) -> None:
@@ -1183,7 +1188,8 @@ class ProjectDialog(QDialog):
         )
 
         self.setWindowTitle(tr("project.details_title", name=self.details.project.name))
-        self.resize(720, 580)
+        self.resize(1920, 1080)
+        print(f"resize után: {self.size()}")
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.details)

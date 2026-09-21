@@ -85,6 +85,9 @@ class TaskItem:
     html: str
     status: TaskStatus = TaskStatus.PENDING
     completed_at: str | None = None
+    # A feladat felvételének dátuma (ÉÉÉÉ.HH.NN, idő nélkül). Régi mentéseknél
+    # None, mert ott még nem létezett ez a mező.
+    created_at: str | None = None
     # Ha a feladat egy "Sablon feladatok" tételből lett felvéve, itt az adott
     # sablon-tétel stabil azonosítója (l. sablon_feladatok.json). Kézzel felvett
     # feladatoknál és régi mentéseknél None.
@@ -97,6 +100,7 @@ class TaskItem:
             "html": self.html,
             "status": self.status.value,
             "completed_at": self.completed_at,
+            "created_at": self.created_at,
             "template_id": self.template_id,
         }
 
@@ -126,6 +130,7 @@ class TaskItem:
             html=html,
             status=status,
             completed_at=data.get("completed_at"),
+            created_at=data.get("created_at"),
             template_id=data.get("template_id"),
         )
 

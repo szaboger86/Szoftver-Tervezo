@@ -119,8 +119,9 @@ class Storage:
         (project_dir / JOURNAL_FILE).write_text("<p><br></p>", encoding="utf-8")
 
         # feladatok.json a varázsló vesszővel elválasztott listájából
+        created_at = date.today().strftime("%Y.%m.%d")  # noqa: DTZ011 (helyi naptári dátum kell, nem UTC)
         tasks = [
-            TaskItem(id=i, title=text, html=text)
+            TaskItem(id=i, title=text, html=text, created_at=created_at)
             for i, text in enumerate(self.parse_task_list(initial_tasks_raw), start=1)
         ]
         self.write_tasks(project_dir, tasks)
