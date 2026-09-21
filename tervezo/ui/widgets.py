@@ -683,7 +683,7 @@ class TaskEditDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, title: str = "", html: str = ""):
         super().__init__(parent)
         self.setWindowTitle(tr("widgets.task_edit_title"))
-        self.resize(420, 320)
+        self.resize(700, 550)
 
         layout = QVBoxLayout(self)
 
@@ -736,7 +736,7 @@ class TaskDetailsDialog(QDialog):
     ):
         super().__init__(parent)
         self.setWindowTitle(title or tr("widgets.task_details_title"))
-        self.resize(420, 320)
+        self.resize(700, 550)
 
         layout = QVBoxLayout(self)
 
