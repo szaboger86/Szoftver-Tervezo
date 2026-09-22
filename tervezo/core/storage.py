@@ -28,6 +28,11 @@ INACTIVE_META_FILE = ".inactive_meta.json"
 TRASH_META_FILE = ".trash_meta.json"
 TRASH_MAX_AGE_DAYS = 30
 
+# Projekt-kuka: a workspace gyökerében, a "projects" mappával egy szinten
+# (projects_dir.parent / PROJECT_TRASH_DIR) - így a list_projects() sima
+# projects_dir.iterdir()-je sosem látja a kukába dobott projekteket.
+PROJECT_TRASH_DIR = "trash"
+
 PROFILE_DATA_FILE = "profile_meta.json"
 
 # A "Sablon feladatok" dialógus tételeit tartalmazó, kódtól független config.
@@ -324,6 +329,80 @@ class Storage:
     def next_task_id(self, tasks: list[TaskItem]) -> int:
         return max((t.id for t in tasks), default=0) + 1
 
+    # ---------- Feladat-kuka (trash) ----------
+    # A feladatok nem külön fájlok/mappák, mint a profilok/projektek, ezért
+    # itt nincs mappa-mozgatás: a törölt feladat a feladatok.json-ban marad,
+    # csak deleted_at-et kap, és a listákban (UI) ki lesz szűrve, amíg a
+    # purge_expired_tasks a megőrzési idő után véglegesen el nem távolítja.
+
+    def trash_task(
+        self, project_dir: Path, task_id: int, profile: str | None = None
+    ) -> None:
+        tasks = self.read_tasks(project_dir, profile)
+        for t in tasks:
+            if t.id == task_id:
+                t.deleted_at = datetime.now().isoformat(timespec="seconds")  # noqa: DTZ005
+                break
+        self.write_tasks(project_dir, tasks, profile)
+
+    def list_trashed_tasks(
+        self, project_dir: Path, profile: str | None = None
+    ) -> list[TaskItem]:
+        """Lusta beolvasás — csak a Kuka nézet megnyitásakor hívjuk."""
+        return [t for t in self.read_tasks(project_dir, profile) if t.deleted_at]
+
+    def restore_task_from_trash(
+        self, project_dir: Path, task_id: int, profile: str | None = None
+    ) -> None:
+        tasks = self.read_tasks(project_dir, profile)
+        for t in tasks:
+            if t.id == task_id:
+                t.deleted_at = None
+                break
+        self.write_tasks(project_dir, tasks, profile)
+
+    def purge_expired_tasks(
+        self,
+        project_dir: Path,
+        profile: str | None = None,
+        max_age_days: int = TRASH_MAX_AGE_DAYS,
+    ) -> list[int]:
+        """A max_age_days-nél régebben kukába dobott feladatok végleges
+        eltávolítása a feladatok.json-ból. Visszaadja a törölt id-kat."""
+        tasks = self.read_tasks(project_dir, profile)
+        cutoff = datetime.now() - timedelta(days=max_age_days)  # noqa: DTZ005
+        keep: list[TaskItem] = []
+        purged_ids: list[int] = []
+        for t in tasks:
+            if t.deleted_at:
+                deleted_at = datetime.fromisoformat(t.deleted_at)
+                if deleted_at < cutoff:
+                    purged_ids.append(t.id)
+                    continue
+            keep.append(t)
+        if purged_ids:
+            self.write_tasks(project_dir, keep, profile)
+        return purged_ids
+
+    def purge_all_trash(self, projects_dir: Path, max_age_days: int) -> None:
+        """A max_age_days-nél régebbi kukatartalom végleges eltávolítása
+        mindhárom szinten (projekt/profil/feladat) egyben - ezt hívja a
+        MainWindow induláskori auto-purge-e (a Beállításokban megadott
+        megőrzési idővel) és a Kuka ablak "Ürítés" gombja is
+        (max_age_days=0-val, ami gyakorlatilag mindent véglegesen töröl)."""
+        self.purge_expired_project_trash(projects_dir, max_age_days=max_age_days)
+        for project_dir in self.list_projects(projects_dir):
+            self.purge_expired_trash(project_dir, max_age_days=max_age_days)
+
+            project = self.read_project(project_dir)
+            if project.profiles_enabled:
+                for profile_name in self.list_active_profile_names(project_dir):
+                    self.purge_expired_tasks(
+                        project_dir, profile_name, max_age_days=max_age_days
+                    )
+            else:
+                self.purge_expired_tasks(project_dir, None, max_age_days=max_age_days)
+
     def read_template_tasks(self) -> list[dict]:
         """A 'Sablon feladatok' dialógus tételei (sablon_feladatok.json-ból).
 
@@ -601,6 +680,81 @@ class Storage:
         módosítási dátumából (export/import után is helyes marad).
         """
         trash_dir = project_dir / PROFILES_DIR / TRASH_DIR
+        if not trash_dir.exists():
+            return []
+
+        cutoff = datetime.now() - timedelta(days=max_age_days)  # noqa: DTZ005
+        purged: list[str] = []
+        for d in sorted(trash_dir.iterdir()):
+            if not d.is_dir():
+                continue
+            meta_file = d / TRASH_META_FILE
+            if not meta_file.exists():
+                continue
+            data = json.loads(meta_file.read_text(encoding="utf-8"))
+            meta = ProfileMeta.from_dict(data)
+            if not meta.timestamp:
+                continue
+            deleted_at = datetime.fromisoformat(meta.timestamp)
+            if deleted_at < cutoff:
+                shutil.rmtree(d)
+                purged.append(d.name)
+        return purged
+
+    # ---------- Projekt-kuka (trash) ----------
+    # Ugyanaz a minta, mint a profil-kukánál (fenn) - itt a mappa a
+    # projects_dir MELLETT van (projects_dir.parent / PROJECT_TRASH_DIR),
+    # nem alatta, hogy a list_projects() ne lássa.
+
+    def trash_project(self, projects_dir: Path, project_dir: Path) -> None:
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")  # noqa: DTZ005
+        trash_folder_name = f"{project_dir.name}__{timestamp}"
+        dst = projects_dir.parent / PROJECT_TRASH_DIR / trash_folder_name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(project_dir), str(dst))
+
+        meta = ProfileMeta(
+            original_name=project_dir.name,
+            timestamp=datetime.now().isoformat(timespec="seconds"),  # noqa: DTZ005
+        )
+        (dst / TRASH_META_FILE).write_text(
+            json.dumps(meta.to_dict(), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    def list_trashed_projects(self, projects_dir: Path) -> list[tuple[str, ProfileMeta]]:
+        """Lusta beolvasás — csak a Kuka nézet megnyitásakor hívjuk."""
+        trash_dir = projects_dir.parent / PROJECT_TRASH_DIR
+        if not trash_dir.exists():
+            return []
+        result = []
+        for d in sorted(trash_dir.iterdir()):
+            if not d.is_dir():
+                continue
+            meta_file = d / TRASH_META_FILE
+            if meta_file.exists():
+                data = json.loads(meta_file.read_text(encoding="utf-8"))
+                result.append((d.name, ProfileMeta.from_dict(data)))
+            else:
+                result.append((d.name, ProfileMeta(original_name=d.name, timestamp="")))
+        return result
+
+    def restore_project_from_trash(
+        self, projects_dir: Path, trash_folder_name: str, restore_as_name: str
+    ) -> None:
+        """`restore_as_name`: ha időközben létrejött egy projekt ugyanazzal
+        a névvel, a hívónak (UI) előbb más nevet kell választania."""
+        src = projects_dir.parent / PROJECT_TRASH_DIR / trash_folder_name
+        dst = projects_dir / restore_as_name
+        meta_file = src / TRASH_META_FILE
+        if meta_file.exists():
+            meta_file.unlink()
+        shutil.move(str(src), str(dst))
+
+    def purge_expired_project_trash(
+        self, projects_dir: Path, max_age_days: int = TRASH_MAX_AGE_DAYS
+    ) -> list[str]:
+        trash_dir = projects_dir.parent / PROJECT_TRASH_DIR
         if not trash_dir.exists():
             return []
 

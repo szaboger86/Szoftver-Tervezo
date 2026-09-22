@@ -92,6 +92,10 @@ class TaskItem:
     # sablon-tétel stabil azonosítója (l. sablon_feladatok.json). Kézzel felvett
     # feladatoknál és régi mentéseknél None.
     template_id: str | None = None
+    # Kuka: ha nem None, a feladat törölve lett (a listákból kiszűrve), de a
+    # feladatok.json-ban marad - a Kuka nézetben visszaállítható, amíg a
+    # purge_expired_tasks (Storage) el nem távolítja a megőrzési idő után.
+    deleted_at: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -102,6 +106,7 @@ class TaskItem:
             "completed_at": self.completed_at,
             "created_at": self.created_at,
             "template_id": self.template_id,
+            "deleted_at": self.deleted_at,
         }
 
     @staticmethod
@@ -132,6 +137,7 @@ class TaskItem:
             completed_at=data.get("completed_at"),
             created_at=data.get("created_at"),
             template_id=data.get("template_id"),
+            deleted_at=data.get("deleted_at"),
         )
 
     @property

@@ -152,6 +152,7 @@ class ProfileSwitcherBar(QWidget):
 
     profile_selected = Signal(str)
     add_profile_requested = Signal()
+    remove_profile_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -199,6 +200,10 @@ class ProfileSwitcherBar(QWidget):
         for name in names:
             btn = QPushButton(name)
             btn.clicked.connect(lambda _checked, n=name: self._on_button_clicked(n))
+            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            btn.customContextMenuRequested.connect(
+                lambda _pos, n=name, b=btn: self._on_profile_context_menu(n, b)
+            )
             self.layout_.addWidget(btn)
             self._buttons[name] = btn
 
@@ -233,6 +238,13 @@ class ProfileSwitcherBar(QWidget):
         if name == self._active:
             return
         self.profile_selected.emit(name)
+
+    def _on_profile_context_menu(self, name: str, btn: QPushButton) -> None:
+        menu = QMenu(self)
+        remove_action = menu.addAction(tr("project.profile.remove_action"))
+        chosen = menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+        if chosen == remove_action:
+            self.remove_profile_requested.emit(name)
 
 
 class ToggleSwitch(QAbstractButton):
