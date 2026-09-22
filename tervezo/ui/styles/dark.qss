@@ -76,8 +76,17 @@ QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QDateTimeEdit:focus {
     border: 1px solid #6b8fd6;
 }
 
-QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {
+QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled,
+QSpinBox:disabled, QDoubleSpinBox:disabled, QDateEdit:disabled, QDateTimeEdit:disabled {
     background-color: #26272b;
+    color: #6b6e76;
+}
+
+/* Egy QSS-selectorral megcélzott widget (pl. QLabel a QWidget-en keresztül)
+   elveszti a Qt natív enabled/disabled paletta-alapú szürkítését, ha a
+   szín fix értékre van állítva - explicit :disabled szabály nélkül egy
+   setEnabled(False) vizuálisan szinte észrevehetetlen maradna. */
+QLabel:disabled {
     color: #6b6e76;
 }
 
