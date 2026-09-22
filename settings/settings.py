@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QTreeWidget,
     QTreeWidgetItem,
@@ -94,6 +95,28 @@ def get_close_to_tray() -> bool:
     data = load_settings()
     value = data.get("close_to_tray")
     return value if isinstance(value, bool) else True
+
+
+# A Kuka (projekt/profil/feladat) alapértelmezett megőrzési ideje, ha a
+# felhasználó még nem állított be sajátot - ugyanaz, mint a storage.py
+# TRASH_MAX_AGE_DAYS konstansa (itt nem importáljuk onnan, hogy a settings
+# modul ne kösse magát a core réteghez).
+DEFAULT_TRASH_RETENTION_DAYS = 30
+
+
+def get_trash_auto_purge_enabled() -> bool:
+    """Igaz, ha a Kuka tartalma a megőrzési idő után automatikusan,
+    véglegesen törlődjön induláskor (alapból igen)."""
+    data = load_settings()
+    value = data.get("trash_auto_purge_enabled")
+    return value if isinstance(value, bool) else True
+
+
+def get_trash_retention_days() -> int:
+    """A Kuka megőrzési ideje napokban (alapból 30)."""
+    data = load_settings()
+    value = data.get("trash_retention_days")
+    return value if isinstance(value, int) and value > 0 else DEFAULT_TRASH_RETENTION_DAYS
 
 
 # (név, logging szint, szín) - ez a sorrend jelenik meg a legördülőkben
@@ -264,6 +287,7 @@ class SettingsDialog(QDialog):
             self._build_view_mode_page(),
         )
         self._add_top_category(tr("settings.category.tasks"), self._build_tasks_page())
+        self._add_top_category(tr("settings.category.trash"), self._build_trash_page())
 
         projects_item = self._add_top_category(
             tr("settings.category.projects"), self._build_projects_overview_page()
@@ -479,6 +503,28 @@ class SettingsDialog(QDialog):
         del self._template_tasks[row]
         self.template_tasks_list.takeItem(row)
 
+    # ---------- Kuka lap ----------
+    def _build_trash_page(self) -> QWidget:
+        page = QWidget()
+        layout = QFormLayout(page)
+
+        self.trash_auto_purge_checkbox = QCheckBox(
+            tr("settings.trash.auto_purge_label")
+        )
+        self.trash_auto_purge_checkbox.setChecked(get_trash_auto_purge_enabled())
+        layout.addRow(self.trash_auto_purge_checkbox)
+
+        self.trash_retention_spin = QSpinBox()
+        self.trash_retention_spin.setRange(1, 3650)
+        self.trash_retention_spin.setValue(get_trash_retention_days())
+        self.trash_retention_spin.setEnabled(self.trash_auto_purge_checkbox.isChecked())
+        self.trash_auto_purge_checkbox.toggled.connect(
+            self.trash_retention_spin.setEnabled
+        )
+        layout.addRow(tr("settings.trash.retention_days_label"), self.trash_retention_spin)
+
+        return page
+
     # ---------- Projektek lap ----------
     def _build_projects_overview_page(self) -> QWidget:
         """A "Projektek" felső kategória saját lapja - egyelőre csak egy
@@ -631,6 +677,8 @@ class SettingsDialog(QDialog):
             self._apply_theme_live(selected_theme)
 
         data["close_to_tray"] = self.close_to_tray_checkbox.isChecked()
+        data["trash_auto_purge_enabled"] = self.trash_auto_purge_checkbox.isChecked()
+        data["trash_retention_days"] = self.trash_retention_spin.value()
 
         self._storage.write_template_tasks(self._template_tasks)
 

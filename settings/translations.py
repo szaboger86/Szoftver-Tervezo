@@ -454,6 +454,52 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "hu": "Már létezik „{name}” nevű profil (aktív, inaktív, vagy a kukában).",
         "en": "A profile named “{name}” already exists (active, inactive, or in trash).",
     },
+    "project.profile.remove_action": {"hu": "Törlés (Kuka)", "en": "Delete (Trash)"},
+    "project.profile.remove_title": {"hu": "Profil törlése", "en": "Delete profile"},
+    "project.profile.remove_confirm_text": {
+        "hu": "Biztosan a Kukába dobod a(z) „{name}” profilt? A megőrzési időn belül visszaállítható.",
+        "en": "Move profile “{name}” to Trash? It can be restored within the retention period.",
+    },
+    "project.profile.remove_last_warning": {
+        "hu": "Ez az utolsó aktív profil - ez így nem törölhető. Ha nem akarsz több profilt használni, kapcsold ki a „Több profil” beállítást.",
+        "en": "This is the last active profile - it can't be deleted this way. If you no longer want multiple profiles, turn off the \"Multiple profiles\" setting.",
+    },
+    # --- Kuka (trash) ---
+    "kuka.window_title": {"hu": "Kuka", "en": "Trash"},
+    "kuka.tab.projects": {"hu": "Projektek", "en": "Projects"},
+    "kuka.tab.profiles": {"hu": "Profilok", "en": "Profiles"},
+    "kuka.tab.tasks": {"hu": "Feladatok", "en": "Tasks"},
+    "kuka.empty": {"hu": "A kuka üres.", "en": "Trash is empty."},
+    "kuka.deleted_at_label": {"hu": "Törölve: {date}", "en": "Deleted: {date}"},
+    "kuka.restore_btn": {"hu": "Visszaállítás", "en": "Restore"},
+    "kuka.restore_name_prompt": {
+        "hu": "Add meg a visszaállított név(t):",
+        "en": "Enter the name to restore as:",
+    },
+    "kuka.restore_name_taken": {
+        "hu": "Már létezik „{name}” nevű elem - válassz másik nevet.",
+        "en": "An item named “{name}” already exists - choose another name.",
+    },
+    "kuka.task_row_label": {
+        "hu": "{project} - {title}",
+        "en": "{project} - {title}",
+    },
+    "kuka.task_row_label_profile": {
+        "hu": "{project} / {profile} - {title}",
+        "en": "{project} / {profile} - {title}",
+    },
+    "main.action.show_kuka": {"hu": "Kuka", "en": "Trash"},
+    "main.menu.tools.kuka": {"hu": "Kuka…", "en": "Trash…"},
+    # --- Beállítások: Kuka ---
+    "settings.category.trash": {"hu": "Kuka", "en": "Trash"},
+    "settings.trash.auto_purge_label": {
+        "hu": "Automatikus végleges törlés",
+        "en": "Automatic permanent deletion",
+    },
+    "settings.trash.retention_days_label": {
+        "hu": "Megőrzési idő (nap)",
+        "en": "Retention period (days)",
+    },
 }
 
 

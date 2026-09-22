@@ -33,6 +33,8 @@ from settings.settings import (
     get_close_to_tray,
     get_project_view_mode,
     get_splitter_sizes,
+    get_trash_auto_purge_enabled,
+    get_trash_retention_days,
     save_splitter_sizes,
 )
 from settings.translations import language_signal, tr
@@ -44,6 +46,7 @@ from ..core.workspace import Workspace
 from .about_dialog import AboutDialog
 from .flow_layout import FlowLayout
 from .in_progress_task_label import InProgressTaskLabel
+from .kuka_window import KukaWindow
 from .log_dialog import LogDialog
 from .new_project_dialog import NewProjectDialog
 from .project_dialog import DOCUMENTS_TAB_INDEX, ProjectDetailsWidget, ProjectDialog
@@ -58,6 +61,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self._log_dialog: LogDialog | None = None
+        self._kuka_window: KukaWindow | None = None
         self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.resize(
             1100, 720
@@ -67,6 +71,7 @@ class MainWindow(QMainWindow):
         self.ws = Workspace()
         self.ws.ensure()
         self.ws.ensure_default_project()
+        self._auto_purge_trash()
 
         self._build_ui()
         self._build_menu()
@@ -84,6 +89,68 @@ class MainWindow(QMainWindow):
         self._build_tray_icon()
 
         language_signal.changed.connect(self._on_language_changed)
+
+    # ---------- Kuka (trash) ----------
+    def _auto_purge_trash(self) -> None:
+        """Induláskor hívva: a Beállításokban engedélyezett auto-purge esetén
+        véglegesen eltávolítja a megőrzési időnél régebbi, kukába dobott
+        projekteket/profilokat/feladatokat - mindhárom szinten ugyanazzal
+        a megőrzési idővel (settings.get_trash_retention_days())."""
+        if not get_trash_auto_purge_enabled():
+            return
+
+        max_age_days = get_trash_retention_days()
+        self.storage.purge_expired_project_trash(
+            self.ws.projects_dir, max_age_days=max_age_days
+        )
+        for project_dir in self.storage.list_projects(self.ws.projects_dir):
+            self.storage.purge_expired_trash(project_dir, max_age_days=max_age_days)
+
+            project = self.storage.read_project(project_dir)
+            if project.profiles_enabled:
+                for profile_name in self.storage.list_active_profile_names(
+                    project_dir
+                ):
+                    self.storage.purge_expired_tasks(
+                        project_dir, profile_name, max_age_days=max_age_days
+                    )
+            else:
+                self.storage.purge_expired_tasks(
+                    project_dir, None, max_age_days=max_age_days
+                )
+
+    def open_kuka_window(self) -> None:
+        if self._kuka_window is None:
+            self._kuka_window = KukaWindow(
+                self.storage, self.ws, self, on_restored=self._on_kuka_restored
+            )
+            self._kuka_window.destroyed.connect(self._on_kuka_window_destroyed)
+        else:
+            self._kuka_window.reload_all()
+        self._kuka_window.show()
+        self._kuka_window.raise_()
+        self._kuka_window.activateWindow()
+
+    def _on_kuka_window_destroyed(self) -> None:
+        self._kuka_window = None
+
+    def _on_kuka_restored(self, project_dir: Path) -> None:
+        """A Kuka ablak Visszaállítás gombja hívja - a kártyarács mindig
+        frissül (pl. visszaállított projekt újra megjelenjen), az oldalsáv
+        pedig csak akkor, ha épp az érintett projektet mutatja (és csak a
+        feladat-/profil-listát frissítjük, a naplót/áttekintést és a
+        mentetlen-változás alapállapotot nem bántjuk, nehogy elvesszen egy
+        el nem mentett szerkesztés)."""
+        self.reload_cards()
+
+        details = getattr(self, "_sidebar_details", None)
+        if details is None or details.project.path != project_dir:
+            return
+        details.tasks = self.storage.read_tasks(
+            project_dir, profile=details.active_profile
+        )
+        details._reload_tasks()
+        details._reload_profile_switcher()
 
     # ---------- UI ----------
     def _build_ui(self) -> None:
@@ -243,6 +310,10 @@ class MainWindow(QMainWindow):
         self.migrate_covers_action = QAction(QIcon.fromTheme("edit-copy"), "", self)
         self.migrate_covers_action.triggered.connect(self.run_migrate_covers)
         self.tools_menu.addAction(self.migrate_covers_action)
+
+        self.kuka_menu_action = QAction(QIcon.fromTheme("user-trash"), "", self)
+        self.kuka_menu_action.triggered.connect(self.open_kuka_window)
+        self.tools_menu.addAction(self.kuka_menu_action)
 
         # --- Súgó menü
         self.help_menu = self.menuBar().addMenu(tr("main.menu.help"))
@@ -429,6 +500,12 @@ class MainWindow(QMainWindow):
         )  # csak akkor látszik, ha a legend el van rejtve
         self.toolbar.addAction(self.act_show_status_legend)
 
+        self.toolbar.addSeparator()
+
+        self.act_show_kuka = QAction(QIcon.fromTheme("user-trash"), "", self)
+        self.act_show_kuka.triggered.connect(self.open_kuka_window)
+        self.toolbar.addAction(self.act_show_kuka)
+
     def retranslate_ui(self) -> None:
         self.setWindowTitle(tr("main.window_title"))
 
@@ -443,6 +520,7 @@ class MainWindow(QMainWindow):
         self.quit_action.setText(tr("main.action.quit"))
         self.tools_menu.setTitle(tr("main.menu.tools"))
         self.log_action.setText(tr("main.action.open_log"))
+        self.kuka_menu_action.setText(tr("main.menu.tools.kuka"))
         self.about_action.setText(tr("main.action.about"))
 
         self.toolbar.setWindowTitle(tr("main.toolbar.name"))
@@ -451,6 +529,8 @@ class MainWindow(QMainWindow):
 
         self.act_show_status_legend.setText(tr("main.action.show_status_legend"))
         self.status_legend.retranslate_ui()
+
+        self.act_show_kuka.setText(tr("main.action.show_kuka"))
 
         self.migrate_covers_action.setText(tr("main.action.migrate_covers"))
 

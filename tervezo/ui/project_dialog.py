@@ -122,11 +122,11 @@ class ProjectDetailsWidget(QWidget):
         self.profile_switcher.profile_selected.connect(
             self._on_profile_switch_requested
         )
-        self.profile_switcher.profile_selected.connect(
-            self._on_profile_switch_requested
-        )
         self.profile_switcher.add_profile_requested.connect(
             self._on_add_profile_requested
+        )
+        self.profile_switcher.remove_profile_requested.connect(
+            self._on_remove_profile_requested
         )
 
         layout.addWidget(self.profile_switcher)
@@ -264,6 +264,40 @@ class ProjectDetailsWidget(QWidget):
 
         self.active_profile = name
         self._reload_for_active_profile()
+
+    def _on_remove_profile_requested(self, name: str) -> None:
+        """Profil kukába dobása a switcher-sáv jobbklikk-menüjéből.
+
+        Az utolsó megmaradó aktív profilt nem lehet így törölni - ahhoz a
+        Beállításokban a "Több profil" kapcsolót kell kikapcsolni.
+        """
+        active_names = self.storage.list_active_profile_names(self.project.path)
+        if len(active_names) <= 1:
+            QMessageBox.warning(
+                self,
+                tr("project.profile.remove_title"),
+                tr("project.profile.remove_last_warning"),
+            )
+            return
+
+        buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        res = QMessageBox.warning(
+            self,
+            tr("project.profile.remove_title"),
+            tr("project.profile.remove_confirm_text", name=name),
+            buttons,
+        )
+        if res != QMessageBox.StandardButton.Yes:
+            return
+
+        was_active = name == self.active_profile
+        self.storage.trash_profile(self.project.path, name)
+
+        if was_active:
+            self.active_profile = next(n for n in active_names if n != name)
+            self._reload_for_active_profile()
+        else:
+            self._reload_profile_switcher()
 
     def _reload_for_active_profile(self) -> None:
         """A profilfüggő mezők (Áttekintés-rész, Napló, Feladatok)
@@ -533,10 +567,16 @@ class ProjectDetailsWidget(QWidget):
             TaskStatus.IN_PROGRESS: (self.in_progress_tasks_list, "in_progress"),
         }
 
-        pending_total = sum(1 for t in self.tasks if t.status == TaskStatus.PENDING)
+        pending_total = sum(
+            1
+            for t in self.tasks
+            if t.status == TaskStatus.PENDING and t.deleted_at is None
+        )
         pending_seen = 0
 
         for task in self.tasks:
+            if task.deleted_at is not None:
+                continue
             if task.status == TaskStatus.DONE:
                 continue
 
@@ -569,7 +609,11 @@ class ProjectDetailsWidget(QWidget):
         # Elkészült feladatok: befejezés dátuma szerint csökkenő sorrendben
         # (a legutóbb kész feladat a lista tetején). A completed_at üres/None
         # esetén a feladat a lista végére kerül.
-        done_tasks = [t for t in self.tasks if t.status == TaskStatus.DONE]
+        done_tasks = [
+            t
+            for t in self.tasks
+            if t.status == TaskStatus.DONE and t.deleted_at is None
+        ]
         done_tasks.sort(key=lambda t: t.completed_at or "", reverse=True)
 
         for task in done_tasks:
@@ -635,6 +679,7 @@ class ProjectDetailsWidget(QWidget):
             if t.id == task_id:
                 t.status = TaskStatus.IN_PROGRESS
                 break
+        self._persist_tasks_now()
         self._reload_tasks()
 
     def _on_task_toggled(self, task_id: int, checked: bool) -> None:
@@ -648,6 +693,7 @@ class ProjectDetailsWidget(QWidget):
                     else None
                 )
                 break
+        self._persist_tasks_now()
         self._reload_tasks()
 
     def _on_task_edit(self, task_id: int) -> None:
@@ -670,12 +716,21 @@ class ProjectDetailsWidget(QWidget):
         dlg.exec()
 
     def _on_task_delete(self, task_id: int) -> None:
-        self.tasks = [t for t in self.tasks if t.id != task_id]
+        # Kuka: nem távolítjuk el a listából, csak deleted_at-et állítunk -
+        # a _reload_tasks kiszűri a megjelenítésből. Azonnal lemezre is
+        # írjuk (_persist_tasks_now), nincs szükség a Mentés gombra.
+        for t in self.tasks:
+            if t.id == task_id:
+                t.deleted_at = datetime.now().isoformat(timespec="seconds")
+                break
+        self._persist_tasks_now()
         self._reload_tasks()
 
     def _on_task_move(self, task_id: int, direction: int) -> None:
         pending_indices = [
-            i for i, t in enumerate(self.tasks) if t.status == TaskStatus.PENDING
+            i
+            for i, t in enumerate(self.tasks)
+            if t.status == TaskStatus.PENDING and t.deleted_at is None
         ]
         try:
             pos = next(
@@ -999,23 +1054,47 @@ class ProjectDetailsWidget(QWidget):
         if hasattr(main_window, "show_toast"):
             main_window.show_toast(tr("project.changes_saved"))
 
-    def _make_snapshot(self) -> tuple:
-        """A jelenlegi (form + task-lista + profil-adatok) állapot
-        pillanatképe, hogy bezáráskor/profilváltáskor össze tudjuk
-        hasonlítani a legutóbb mentettel."""
+    def _make_rest_snapshot(self) -> tuple:
+        """A feladatlista NÉLKÜLI állapot pillanatképe (a feladatokét lásd
+        _tasks_snapshot - külön mert egyes feladat-műveletek, l.
+        _persist_tasks_now, azonnal lemezre íródnak, a többi mező viszont
+        továbbra is csak a Mentés gombra vagy bezáráskori rákérdezésre)."""
         self._collect_project_from_form()
         self._collect_profile_dependent_fields()
         return (
             self.project.to_dict(),
             self.profile_data.to_dict(),
             self._journal_snapshot(),
-            [t.to_dict() for t in self.tasks],
             self._pending_cover_path,
             self._pending_cover_removed,
             dict(self.pending_documents.additions),
             frozenset(self.pending_documents.removals),
             dict(self.pending_documents.renames),
         )
+
+    def _tasks_snapshot(self) -> list:
+        return [t.to_dict() for t in self.tasks]
+
+    def _make_snapshot(self) -> tuple:
+        """A jelenlegi teljes (form + task-lista + profil-adatok) állapot
+        pillanatképe, hogy bezáráskor/profilváltáskor/Mentéskor össze tudjuk
+        hasonlítani a legutóbb mentettel."""
+        return (self._make_rest_snapshot(), self._tasks_snapshot())
+
+    def _persist_tasks_now(self) -> None:
+        """Azonnal lemezre írja a feladatokat - törlés és állapotváltás
+        (Kezdés / pipa) után hívjuk, hogy ezekhez ne kelljen a Mentés
+        gombra várni, se bezáráskor rákérdezni. Csak a snapshot
+        feladat-részét frissíti a mentett alapállapotban, a többi mezőt
+        (napló, áttekintés stb.) érintetlenül hagyva - azok továbbra is
+        helyesen "mentetlen"-ként jelennek meg bezáráskor, ha tényleg van
+        bennük el nem mentett módosítás."""
+        self.storage.write_tasks(
+            self.project.path, self.tasks, profile=self.active_profile
+        )
+        rest, _old_tasks = self._last_saved_snapshot
+        self._last_saved_snapshot = (rest, self._tasks_snapshot())
+        self.project_changed.emit()
 
     def confirm_close(self, reason: str = "close") -> bool:
         """Megerősítő kérdés mentetlen változásra.
@@ -1121,7 +1200,7 @@ class ProjectDetailsWidget(QWidget):
         )
         if res != QMessageBox.StandardButton.Yes:
             return
-        self.storage.delete_project(self.project.path)
+        self.storage.trash_project(self.project.path.parent, self.project.path)
         self._deleted = True
         self.project_deleted.emit()
 
