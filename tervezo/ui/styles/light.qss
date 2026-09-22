@@ -59,6 +59,22 @@ QPushButton:default:pressed {
     background-color: #131416;
 }
 
+/* Feladat-lista fel/le mozgató gombjai - a korábbi tömör "▲"/"▼"
+   szöveg-glyph helyett ugyanazokkal a finom SVG chevronokkal, mint a
+   QSpinBox nyilai (qproperty-icon: élőben frissül témaváltáskor is). */
+#TaskMoveUpButton, #TaskMoveDownButton {
+    padding: 2px;
+    qproperty-iconSize: 11px 11px;
+}
+
+#TaskMoveUpButton {
+    qproperty-icon: url({{SPIN_ARROW_UP}});
+}
+
+#TaskMoveDownButton {
+    qproperty-icon: url({{SPIN_ARROW_DOWN}});
+}
+
 /* ---------- Beviteli mezők ---------- */
 
 QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QDateTimeEdit {
