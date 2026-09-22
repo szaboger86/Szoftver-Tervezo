@@ -25,6 +25,11 @@ TAB_ARROW_RIGHT_LIGHT_PATH = ASSETS_DIR / "icons" / "right-arrow-light-theme.svg
 TAB_ARROW_LEFT_DARK_PATH = ASSETS_DIR / "icons" / "left-arrow-dark-theme.svg"
 TAB_ARROW_RIGHT_DARK_PATH = ASSETS_DIR / "icons" / "right-arrow-dark-theme.svg"
 
+SPIN_ARROW_UP_LIGHT_PATH = ASSETS_DIR / "icons" / "up-arrow-light-theme.svg"
+SPIN_ARROW_DOWN_LIGHT_PATH = ASSETS_DIR / "icons" / "down-arrow-light-theme.svg"
+SPIN_ARROW_UP_DARK_PATH = ASSETS_DIR / "icons" / "up-arrow-dark-theme.svg"
+SPIN_ARROW_DOWN_DARK_PATH = ASSETS_DIR / "icons" / "down-arrow-dark-theme.svg"
+
 # ---------- Felhasználói adatok (mindig írható, sose az app mellett) ----------
 #
 # dev csatornán (VSCode-ból futtatva, akármelyik git ágon) az adatok

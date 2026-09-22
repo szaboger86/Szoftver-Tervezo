@@ -82,6 +82,58 @@ QSpinBox:disabled, QDoubleSpinBox:disabled, QDateEdit:disabled, QDateTimeEdit:di
     color: #6b6e76;
 }
 
+/* Léptető fel/le gombok - alapból (a fenti border/background testreszabás
+   miatt) csak két üres szürke négyzetként jelennének meg, nyíl-jelzés
+   nélkül, ezért kézzel rajzolt (SVG) nyilakat adunk nekik, szándékosan
+   kisebb méretben, mint a feladat-lista ▲/▼ gombjai. */
+QSpinBox::up-button, QDoubleSpinBox::up-button,
+QDateEdit::up-button, QDateTimeEdit::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 16px;
+    border-left: 1px solid #3f4147;
+    border-top-right-radius: 6px;
+    background-color: #2f3136;
+}
+
+QSpinBox::down-button, QDoubleSpinBox::down-button,
+QDateEdit::down-button, QDateTimeEdit::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 16px;
+    border-left: 1px solid #3f4147;
+    border-bottom-right-radius: 6px;
+    background-color: #2f3136;
+}
+
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QDateEdit::up-button:hover, QDateTimeEdit::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover,
+QDateEdit::down-button:hover, QDateTimeEdit::down-button:hover {
+    background-color: #35373c;
+}
+
+QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed,
+QDateEdit::up-button:pressed, QDateTimeEdit::up-button:pressed,
+QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed,
+QDateEdit::down-button:pressed, QDateTimeEdit::down-button:pressed {
+    background-color: #26282c;
+}
+
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow,
+QDateEdit::up-arrow, QDateTimeEdit::up-arrow {
+    image: url({{SPIN_ARROW_UP}});
+    width: 9px;
+    height: 9px;
+}
+
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow,
+QDateEdit::down-arrow, QDateTimeEdit::down-arrow {
+    image: url({{SPIN_ARROW_DOWN}});
+    width: 9px;
+    height: 9px;
+}
+
 /* Egy QSS-selectorral megcélzott widget (pl. QLabel a QWidget-en keresztül)
    elveszti a Qt natív enabled/disabled paletta-alapú szürkítését, ha a
    szín fix értékre van állítva - explicit :disabled szabály nélkül egy
