@@ -342,18 +342,22 @@ class TaskRowWidget(QWidget):
                 number_label.setFixedWidth(24)
                 layout.addWidget(number_label)
 
-            move_up_btn = QPushButton("▲")
+            # A nyíl-ikon maga QSS-ből jön (qproperty-icon, l. styles/*.qss
+            # #TaskMoveUpButton / #TaskMoveDownButton) - a korábbi sima
+            # "▲"/"▼" szöveg-glyph tömör, "erős" hatású volt, ugyanazokkal
+            # a finom SVG chevronokkal váltottuk, mint a QSpinBox nyilai.
+            move_up_btn = QPushButton()
+            move_up_btn.setObjectName("TaskMoveUpButton")
             move_up_btn.setFixedWidth(28)
-            move_up_btn.setStyleSheet("padding: 2px;")
             move_up_btn.setEnabled(not is_first)
             move_up_btn.clicked.connect(
                 lambda: self.move_requested.emit(self.task_id, -1)
             )
             layout.addWidget(move_up_btn)
 
-            move_down_btn = QPushButton("▼")
+            move_down_btn = QPushButton()
+            move_down_btn.setObjectName("TaskMoveDownButton")
             move_down_btn.setFixedWidth(28)
-            move_down_btn.setStyleSheet("padding: 2px;")
             move_down_btn.setEnabled(not is_last)
             move_down_btn.clicked.connect(
                 lambda: self.move_requested.emit(self.task_id, 1)
