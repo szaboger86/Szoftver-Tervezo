@@ -384,6 +384,25 @@ class Storage:
             self.write_tasks(project_dir, keep, profile)
         return purged_ids
 
+    def purge_all_trash(self, projects_dir: Path, max_age_days: int) -> None:
+        """A max_age_days-nél régebbi kukatartalom végleges eltávolítása
+        mindhárom szinten (projekt/profil/feladat) egyben - ezt hívja a
+        MainWindow induláskori auto-purge-e (a Beállításokban megadott
+        megőrzési idővel) és a Kuka ablak "Ürítés" gombja is
+        (max_age_days=0-val, ami gyakorlatilag mindent véglegesen töröl)."""
+        self.purge_expired_project_trash(projects_dir, max_age_days=max_age_days)
+        for project_dir in self.list_projects(projects_dir):
+            self.purge_expired_trash(project_dir, max_age_days=max_age_days)
+
+            project = self.read_project(project_dir)
+            if project.profiles_enabled:
+                for profile_name in self.list_active_profile_names(project_dir):
+                    self.purge_expired_tasks(
+                        project_dir, profile_name, max_age_days=max_age_days
+                    )
+            else:
+                self.purge_expired_tasks(project_dir, None, max_age_days=max_age_days)
+
     def read_template_tasks(self) -> list[dict]:
         """A 'Sablon feladatok' dialógus tételei (sablon_feladatok.json-ból).
 

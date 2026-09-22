@@ -9,13 +9,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMainWindow,
     QMessageBox,
     QPushButton,
     QTabWidget,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from settings.settings import SettingsDialog
 from settings.translations import tr
 
 from ..core.storage import Storage
@@ -46,9 +48,10 @@ class _TrashRowWidget(QWidget):
         layout.addWidget(restore_btn)
 
 
-class KukaWindow(QDialog):
-    """Nem-modális, külön ablak - a MainWindow toolbar/menü Kuka gombja
-    nyitja, gyorsítótárazva (ugyanaz a minta, mint a LogDialog-nál)."""
+class KukaWindow(QMainWindow):
+    """Nem-modális, külön ablak (menüsorral + státuszsorral) - a MainWindow
+    toolbar/menü Kuka gombja nyitja, gyorsítótárazva (ugyanaz a minta, mint
+    a LogDialog-nál)."""
 
     def __init__(
         self,
@@ -65,12 +68,28 @@ class KukaWindow(QDialog):
         # oldalsáv-nézetet, hogy ne kelljen kézzel újranyitni a projektet.
         self._on_restored = on_restored
 
+        self._projects_count = 0
+        self._profiles_count = 0
+        self._tasks_count = 0
+
         self.setWindowTitle(tr("kuka.window_title"))
         self.resize(700, 500)
 
-        layout = QVBoxLayout(self)
+        self._build_menu()
+
+        # Permanens (jobb oldali) státuszsor-widget, NEM showMessage() - egy
+        # sima showMessage()-t a QMainWindow menü/eszköztár hover-viselkedése
+        # időnként felülír (üres állapot-tippel), amíg az egér egy menüelem
+        # fölött van, és nem mindig áll vissza utána. A permanens widgetet
+        # ez nem érinti.
+        self._total_label = QLabel()
+        self.statusBar().addPermanentWidget(self._total_label)
+
+        central = QWidget()
+        layout = QVBoxLayout(central)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
+        self.setCentralWidget(central)
 
         self.projects_list = QListWidget()
         self.tabs.addTab(self.projects_list, tr("kuka.tab.projects"))
@@ -83,10 +102,56 @@ class KukaWindow(QDialog):
 
         self.reload_all()
 
+    # ---------- Menü ----------
+    def _build_menu(self) -> None:
+        # A menüt és az action-öket is instance-attribútumként tartjuk (nem
+        # csak helyi változóként) - PySide-ban egy addMenu()-vel létrehozott
+        # QMenu Python-wrapperét, ha semmi nem tartja élve, a GC időnként
+        # idő előtt eltakarítja, ami "already deleted" hibát okoz később.
+        self._file_menu = self.menuBar().addMenu(tr("main.menu.file"))
+
+        self._empty_action = QAction(tr("kuka.menu.empty"), self)
+        self._empty_action.triggered.connect(self._on_empty_trash)
+        self._file_menu.addAction(self._empty_action)
+
+        self._file_menu.addSeparator()
+
+        self._settings_action = QAction(tr("main.action.settings"), self)
+        self._settings_action.triggered.connect(self._open_settings)
+        self._file_menu.addAction(self._settings_action)
+
+        self._file_menu.addSeparator()
+
+        self._exit_action = QAction(tr("main.action.quit"), self)
+        self._exit_action.triggered.connect(self.close)
+        self._file_menu.addAction(self._exit_action)
+
+    def _open_settings(self) -> None:
+        dialog = SettingsDialog(self, only_trash=True)
+        dialog.exec()
+
+    def _on_empty_trash(self) -> None:
+        buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        res = QMessageBox.warning(
+            self,
+            tr("kuka.empty_confirm_title"),
+            tr("kuka.empty_confirm_text"),
+            buttons,
+        )
+        if res != QMessageBox.StandardButton.Yes:
+            return
+
+        self.storage.purge_all_trash(self.workspace.projects_dir, max_age_days=0)
+        self.reload_all()
+
     def reload_all(self) -> None:
         self._reload_projects()
         self._reload_profiles()
         self._reload_tasks()
+
+    def _update_status_bar(self) -> None:
+        total = self._projects_count + self._profiles_count + self._tasks_count
+        self._total_label.setText(tr("kuka.status_total", count=str(total)))
 
     # ---------- Projektek ----------
     def _reload_projects(self) -> None:
@@ -104,6 +169,8 @@ class KukaWindow(QDialog):
                 ),
             )
         self._maybe_add_empty_row(self.projects_list, entries)
+        self._projects_count = len(entries)
+        self._update_status_bar()
 
     def _restore_project(self, trash_folder_name: str, original_name: str) -> None:
         name = self._prompt_restore_name(original_name, self._project_name_exists)
@@ -145,6 +212,8 @@ class KukaWindow(QDialog):
                 ),
             )
         self._maybe_add_empty_row(self.profiles_list, entries)
+        self._profiles_count = len(entries)
+        self._update_status_bar()
 
     def _restore_profile(
         self, project_dir: Path, trash_folder_name: str, original_name: str
@@ -206,6 +275,8 @@ class KukaWindow(QDialog):
                 ),
             )
         self._maybe_add_empty_row(self.tasks_list, entries)
+        self._tasks_count = len(entries)
+        self._update_status_bar()
 
     def _restore_task(
         self, project_dir: Path, task_id: int, profile: str | None

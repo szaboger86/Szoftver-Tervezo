@@ -488,6 +488,16 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "hu": "{project} / {profile} - {title}",
         "en": "{project} / {profile} - {title}",
     },
+    "kuka.status_total": {
+        "hu": "Összes elem: {count}",
+        "en": "Total items: {count}",
+    },
+    "kuka.menu.empty": {"hu": "Ürítés", "en": "Empty trash"},
+    "kuka.empty_confirm_title": {"hu": "Kuka ürítése", "en": "Empty trash"},
+    "kuka.empty_confirm_text": {
+        "hu": "Biztosan véglegesen törlöd az ÖSSZES kukában lévő elemet (projektek, profilok, feladatok)? Ez nem vonható vissza.",
+        "en": "Permanently delete ALL items in the trash (projects, profiles, tasks)? This cannot be undone.",
+    },
     "main.action.show_kuka": {"hu": "Kuka", "en": "Trash"},
     "main.menu.tools.kuka": {"hu": "Kuka…", "en": "Trash…"},
     # --- Beállítások: Kuka ---

@@ -99,25 +99,9 @@ class MainWindow(QMainWindow):
         if not get_trash_auto_purge_enabled():
             return
 
-        max_age_days = get_trash_retention_days()
-        self.storage.purge_expired_project_trash(
-            self.ws.projects_dir, max_age_days=max_age_days
+        self.storage.purge_all_trash(
+            self.ws.projects_dir, max_age_days=get_trash_retention_days()
         )
-        for project_dir in self.storage.list_projects(self.ws.projects_dir):
-            self.storage.purge_expired_trash(project_dir, max_age_days=max_age_days)
-
-            project = self.storage.read_project(project_dir)
-            if project.profiles_enabled:
-                for profile_name in self.storage.list_active_profile_names(
-                    project_dir
-                ):
-                    self.storage.purge_expired_tasks(
-                        project_dir, profile_name, max_age_days=max_age_days
-                    )
-            else:
-                self.storage.purge_expired_tasks(
-                    project_dir, None, max_age_days=max_age_days
-                )
 
     def open_kuka_window(self) -> None:
         if self._kuka_window is None:

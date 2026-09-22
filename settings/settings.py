@@ -214,7 +214,11 @@ class SettingsDialog(QDialog):
     """Az alkalmazás beállítás ablaka."""
 
     def __init__(
-        self, parent: QWidget | None = None, *, projects_dir: Path | None = None
+        self,
+        parent: QWidget | None = None,
+        *,
+        projects_dir: Path | None = None,
+        only_trash: bool = False,
     ) -> None:
         super().__init__(parent)
 
@@ -225,6 +229,10 @@ class SettingsDialog(QDialog):
             self.setWindowIcon(QIcon(str(ICON_PATH)))
 
         self._projects_dir = projects_dir
+        # Ha igaz (a Kuka ablak "Beállítások" menüpontja nyitja meg), csak
+        # a Kuka lapot mutatjuk, kategória-fa nélkül - a többi beállítás
+        # innen nem elérhető, ahogy azt kérték.
+        self._only_trash = only_trash
 
         # Projektenkénti "Több profil" kapcsoló-állapotok: Path -> bool.
         # A kezdeti (dialógus-nyitáskori) állapotot is eltároljuk, hogy az
@@ -254,6 +262,20 @@ class SettingsDialog(QDialog):
         # --- Jobb oldal: a kiválasztott kategóriának megfelelő tartalom ---
         self.pages = QStackedWidget()
         content_layout.addWidget(self.pages, stretch=1)
+
+        if self._only_trash:
+            self.category_tree.setVisible(False)
+            self.pages.addWidget(self._build_trash_page())
+            self.pages.setCurrentIndex(0)
+
+            button_box = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok
+                | QDialogButtonBox.StandardButton.Cancel
+            )
+            button_box.accepted.connect(self.accept)
+            button_box.rejected.connect(self.reject)
+            main_layout.addWidget(button_box)
+            return
 
         # Kategóriák felépítése:
         #   Általános
@@ -514,14 +536,24 @@ class SettingsDialog(QDialog):
         self.trash_auto_purge_checkbox.setChecked(get_trash_auto_purge_enabled())
         layout.addRow(self.trash_auto_purge_checkbox)
 
+        self.trash_retention_label = QLabel(tr("settings.trash.retention_days_label"))
+
         self.trash_retention_spin = QSpinBox()
         self.trash_retention_spin.setRange(1, 3650)
         self.trash_retention_spin.setValue(get_trash_retention_days())
-        self.trash_retention_spin.setEnabled(self.trash_auto_purge_checkbox.isChecked())
+
+        auto_purge_on = self.trash_auto_purge_checkbox.isChecked()
+        self.trash_retention_label.setEnabled(auto_purge_on)
+        self.trash_retention_spin.setEnabled(auto_purge_on)
+        # A checkbox ki/bekapcsolása a mezőt ÉS a feliratát is szürkítse -
+        # setEnabled(False) mindkettőn a "letiltott" paletta szerint jelenik meg.
+        self.trash_auto_purge_checkbox.toggled.connect(
+            self.trash_retention_label.setEnabled
+        )
         self.trash_auto_purge_checkbox.toggled.connect(
             self.trash_retention_spin.setEnabled
         )
-        layout.addRow(tr("settings.trash.retention_days_label"), self.trash_retention_spin)
+        layout.addRow(self.trash_retention_label, self.trash_retention_spin)
 
         return page
 
@@ -656,6 +688,14 @@ class SettingsDialog(QDialog):
             apply_theme(app, theme)
 
     def accept(self) -> None:
+        if self._only_trash:
+            data = load_settings()
+            data["trash_auto_purge_enabled"] = self.trash_auto_purge_checkbox.isChecked()
+            data["trash_retention_days"] = self.trash_retention_spin.value()
+            save_settings(data)
+            super().accept()
+            return
+
         if not self._apply_project_toggle_changes():
             return
 
