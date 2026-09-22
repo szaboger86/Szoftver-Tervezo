@@ -13,7 +13,8 @@ __pycache__/
 !.vscode/extensions.json
 
 
-# Virtuális környezet
+# Virtuális környezet (a build_venv.sh .venv nevű mappát hoz létre)
+.venv/
 venv/
 
 
