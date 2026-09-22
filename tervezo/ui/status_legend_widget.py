@@ -13,7 +13,14 @@ induláskor emlékezzen rá.
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QWidget,
+)
 
 from settings.translations import tr
 
@@ -49,6 +56,7 @@ class StatusLegendWidget(QFrame):
         self.setFrameShape(QFrame.Shape.NoFrame)
 
         self._drag_offset: QPoint | None = None
+        self._press_global_pos: QPoint | None = None
         self._collapsed = False
         self._settings = QSettings()
         # Amíg a felhasználó nem mozgatta el kézzel (és nincs mentett egyéni
@@ -173,6 +181,7 @@ class StatusLegendWidget(QFrame):
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self._drag_offset = event.position().toPoint()
+            self._press_global_pos = event.globalPosition().toPoint()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
         super().mousePressEvent(event)
 
@@ -180,15 +189,22 @@ class StatusLegendWidget(QFrame):
         if self._drag_offset is not None and event.buttons() & Qt.MouseButton.LeftButton:
             new_pos = self.mapToParent(event.position().toPoint() - self._drag_offset)
             self.move(new_pos)
-            # Csak tényleges elmozduláskor (nem puszta kattintáskor) számít
-            # "kézzel mozgatottnak" - innentől nem követi automatikusan
-            # a szülő átméretezését.
-            self._user_moved = True
+            # Csak akkor számít "kézzel mozgatottnak", ha a tényleges
+            # elmozdulás meghaladja a Qt drag-küszöbét - egy kattintás közbeni
+            # pár pixeles egérremegés (kéz/trackpad) önmagában NEM elég,
+            # különben szinte minden kattintás "elmozgatottnak" jelölné a
+            # widgetet, és a mentett abszolút pozíció a következő
+            # átméretezéskor/indításkor már nem követné az ablakot.
+            if not self._user_moved and self._press_global_pos is not None:
+                moved = event.globalPosition().toPoint() - self._press_global_pos
+                if moved.manhattanLength() > QApplication.startDragDistance():
+                    self._user_moved = True
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self._drag_offset = None
+            self._press_global_pos = None
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             self._clamp_into_parent()
             self._save_state()
@@ -229,6 +245,11 @@ class StatusLegendWidget(QFrame):
         if isinstance(pos, QPoint):
             self._user_moved = True
             self.move(pos)
+            # A mentett pozíció egy korábbi (esetleg más méretű/állapotú)
+            # ablakhoz tartozhat - a jelenlegi ablak határai közé
+            # kényszerítjük, nehogy a legend a látható területen kívülre
+            # essen és eltűnjön (pl. maximalizáltról normál méretre váltva).
+            self._clamp_into_parent()
         else:
             self._default_position()
 
