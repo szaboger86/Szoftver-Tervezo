@@ -15,10 +15,16 @@ case "$BUILD_CHANNEL" in
     preview)
         PACKAGE_NAME="tervezo-preview"
         APP_DISPLAY_NAME="Tervező (Preview)"
+        OUTPUT_BASENAME="tervezo-preview"
         ;;
     stable)
         PACKAGE_NAME="tervezo"
         APP_DISPLAY_NAME="Tervező"
+        # A telepített csomag neve (PACKAGE_NAME) marad "tervezo" - csak a
+        # kimeneti .deb fájl nevében jelenik meg a "-main" jelölés, hogy a
+        # dist/ mappában lévő build-ek elsőre megkülönböztethetők legyenek
+        # csatornánként (tervezo-main_all.deb / tervezo-preview_all.deb).
+        OUTPUT_BASENAME="tervezo-main"
         ;;
     *)
         echo "Hiba: .deb csomag csak 'stable' vagy 'preview' BUILD_CHANNEL-ből építhető (kapott: $BUILD_CHANNEL)."
@@ -124,7 +130,7 @@ find "$PACKAGE_DIR" -type f -exec chmod 644 {} \;
 chmod 755 "$PACKAGE_DIR/usr/bin/$PACKAGE_NAME"
 chmod 755 "$DEBIAN_DIR/postinst"
 
-OUTPUT_FILE="$DIST_DIR/${PACKAGE_NAME}_${ARCH}.deb"
+OUTPUT_FILE="$DIST_DIR/${OUTPUT_BASENAME}_${ARCH}.deb"
 dpkg-deb --root-owner-group --build "$PACKAGE_DIR" "$OUTPUT_FILE"
 
 echo
