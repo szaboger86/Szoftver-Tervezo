@@ -8,7 +8,8 @@ __pycache__/
 
 
 
-# Virtuális környezet
+# Virtuális környezet (a build_venv.sh .venv nevű mappát hoz létre)
+.venv/
 venv/
 
 

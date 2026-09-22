@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal, Property, QPropertyAnimation
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -14,6 +14,7 @@ from PySide6.QtGui import (
     QTextCharFormat,
 )
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QCheckBox,
     QColorDialog,
     QDialog,
@@ -39,7 +40,7 @@ from PySide6.QtWidgets import (
 from settings.translations import tr
 
 from ..core.documents import get_document_icon
-from ..core.models import Milestone, Project, TaskItem
+from ..core.models import Milestone, Project, ProjectStatus, TaskItem
 
 CARD_WIDTH = 200
 CARD_HEIGHT = 220
@@ -59,16 +60,7 @@ class ProjectCard(QFrame):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setObjectName("ProjectCard")
-        self.setStyleSheet(
-            "#ProjectCard {"
-            "  background-color: #ffffff;"
-            "  border: 1px solid #d0d3d9;"
-            "  border-radius: 8px;"
-            "}"
-            "#ProjectCard:hover {"
-            "  border-color: #3b82f6;"
-            "}"
-        )
+        
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -146,6 +138,178 @@ class ProjectCard(QFrame):
             self.clicked.emit(self.project.path)
 
 
+class ProfileSwitcherBar(QWidget):
+    """Profil-váltó sáv a ProjectDialog tab-sávja felett.
+
+    Minden profilhoz egy sima (nem checkable) gomb: név + bal-szegély
+    színnel jelzett státusz. Az "aktív" jelzést MI magunk rajzoljuk a
+    stíluson keresztül (nem a Qt beépített checkable-mechanizmusán, ami
+    kattintásonként automatikusan billegteti a checked-állapotot, és ez
+    kiszámíthatatlan lett két gomb között váltogatva). Plusz egy "+" gomb
+    a végén (jelenleg inaktív — új profil létrehozása egy későbbi
+    lépésben kerül bele).
+    """
+
+    profile_selected = Signal(str)
+    add_profile_requested = Signal()
+    remove_profile_requested = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._buttons: dict[str, QPushButton] = {}
+        self._names: list[str] = []
+        self._active: str | None = None
+
+        self.layout_ = QHBoxLayout(self)
+        self.layout_.setContentsMargins(0, 0, 0, 4)
+        self.layout_.setSpacing(4)
+
+        self.add_profile_btn = QPushButton("+")
+        self.add_profile_btn.setFixedWidth(28)
+        self.add_profile_btn.setToolTip(tr("project.profile.add_tooltip"))
+        self.add_profile_btn.clicked.connect(self.add_profile_requested.emit)
+
+        self.layout_.addWidget(self.add_profile_btn)
+        self.layout_.addStretch(1)
+
+    def set_profiles(
+        self,
+        names: list[str],
+        statuses: dict[str, ProjectStatus],
+        active: str | None,
+    ) -> None:
+        """A sáv frissítése az aktuális profil-listából.
+
+        Ha a névhalmaz nem változott az előző hívás óta, nem építjük
+        újra a gombokat — csak az aktív-jelzést és a szín-jelzést
+        frissítjük a meglévőkön.
+        """
+        if names == self._names:
+            self._refresh_button_states(statuses, active)
+            return
+
+        while self.layout_.count():
+            item = self.layout_.takeAt(0)
+            widget = item.widget()
+            if widget is not None and widget is not self.add_profile_btn:
+                widget.deleteLater()
+
+        self._buttons.clear()
+        self._names = list(names)
+
+        for name in names:
+            btn = QPushButton(name)
+            btn.clicked.connect(lambda _checked, n=name: self._on_button_clicked(n))
+            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            btn.customContextMenuRequested.connect(
+                lambda _pos, n=name, b=btn: self._on_profile_context_menu(n, b)
+            )
+            self.layout_.addWidget(btn)
+            self._buttons[name] = btn
+
+        self.layout_.addWidget(self.add_profile_btn)
+        self.layout_.addStretch(1)
+
+        self._refresh_button_states(statuses, active)
+
+    def _refresh_button_states(
+        self, statuses: dict[str, ProjectStatus], active: str | None
+    ) -> None:
+        """A meglévő gombok aktív-jelzésének és szín-jelzésének frissítése."""
+
+        self._active = active
+        for name, btn in self._buttons.items():
+            status = statuses.get(name)
+            border_color = status.color if status is not None else "#d0d3d9"
+
+            if name == active:
+                btn.setStyleSheet(
+                    f"QPushButton {{ border-left: 4px solid {border_color}; "
+                    f"padding: 4px 10px; background-color: #3b82f6; "
+                    f"color: white; font-weight: bold; }}"
+                )
+            else:
+                btn.setStyleSheet(
+                    f"QPushButton {{ border-left: 4px solid {border_color}; "
+                    f"padding: 4px 10px; }}"
+                )
+
+    def _on_button_clicked(self, name: str) -> None:
+        if name == self._active:
+            return
+        self.profile_selected.emit(name)
+
+    def _on_profile_context_menu(self, name: str, btn: QPushButton) -> None:
+        menu = QMenu(self)
+        remove_action = menu.addAction(tr("project.profile.remove_action"))
+        chosen = menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+        if chosen == remove_action:
+            self.remove_profile_requested.emit(name)
+
+
+class ToggleSwitch(QAbstractButton):
+    """Klasszikus csúszka-kapcsoló (iOS/Android-stílusú): balra=ki (szürke),
+    jobbra=be (zöld), animált gomb-csúszással.
+
+    Checkable QAbstractButton — a checked állapot Qt-szinten is lekérdezhető
+    (isChecked()), és a toggled(bool) szignál a szokásos módon jelez.
+    """
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(48, 26)
+
+        self._knob_position = 3.0  # a gomb bal széle, pixelben (animált érték)
+        self._animation = QPropertyAnimation(self, b"knob_position", self)
+        self._animation.setDuration(150)
+
+        self.toggled.connect(self._on_toggled)
+
+    def _on_toggled(self, checked: bool) -> None:
+        end_value = self.width() - self.height() + 3.0 if checked else 3.0
+        self._animation.stop()
+        self._animation.setStartValue(self._knob_position)
+        self._animation.setEndValue(end_value)
+        self._animation.start()
+
+    def get_knob_position(self) -> float:
+        return self._knob_position
+
+    def set_knob_position(self, value: float) -> None:
+        self._knob_position = value
+        self.update()
+
+    knob_position = Property(float, get_knob_position, set_knob_position)
+
+    def setChecked(self, checked: bool) -> None:
+        # Kezdeti / kódból történő állítás esetén (nem felhasználói
+        # kattintás) a gomb pozíciója animáció nélkül, azonnal ugorjon a
+        # helyére - az animáció csak a toggled-jelzésen keresztüli,
+        # felhasználó általi váltáskor fusson (lásd _on_toggled).
+        super().setChecked(checked)
+        self._knob_position = self.width() - self.height() + 3.0 if checked else 3.0
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: ARG002
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        track_color = QColor("#2ecc71") if self.isChecked() else QColor("#c0c3c9")
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(track_color)
+        painter.drawRoundedRect(
+            0, 0, self.width(), self.height(), self.height() / 2, self.height() / 2
+        )
+
+        knob_diameter = self.height() - 6
+        painter.setBrush(QColor("#ffffff"))
+        painter.drawEllipse(int(self._knob_position), 3, knob_diameter, knob_diameter)
+
+        painter.end()
+
+
 class TaskRowWidget(QWidget):
     """Egy feladat-sor: pipa/gomb + gazdag-szöveges (HTML) tartalom + szerkesztés/törlés."""
 
@@ -178,7 +342,12 @@ class TaskRowWidget(QWidget):
                 number_label.setFixedWidth(24)
                 layout.addWidget(number_label)
 
-            move_up_btn = QPushButton("▲")
+            # A nyíl-ikon maga QSS-ből jön (qproperty-icon, l. styles/*.qss
+            # #TaskMoveUpButton / #TaskMoveDownButton) - a korábbi sima
+            # "▲"/"▼" szöveg-glyph tömör, "erős" hatású volt, ugyanazokkal
+            # a finom SVG chevronokkal váltottuk, mint a QSpinBox nyilai.
+            move_up_btn = QPushButton()
+            move_up_btn.setObjectName("TaskMoveUpButton")
             move_up_btn.setFixedWidth(28)
             move_up_btn.setStyleSheet("padding: 2px;")
             move_up_btn.setEnabled(not is_first)
@@ -187,7 +356,8 @@ class TaskRowWidget(QWidget):
             )
             layout.addWidget(move_up_btn)
 
-            move_down_btn = QPushButton("▼")
+            move_down_btn = QPushButton()
+            move_down_btn.setObjectName("TaskMoveDownButton")
             move_down_btn.setFixedWidth(28)
             move_down_btn.setStyleSheet("padding: 2px;")
             move_down_btn.setEnabled(not is_last)
@@ -218,6 +388,11 @@ class TaskRowWidget(QWidget):
         self.label.setText(task.title)
         self.label.setWordWrap(True)
         layout.addWidget(self.label, 1)
+
+        if mode == "pending" and task.created_at:
+            created_label = QLabel(tr("project.task.created_at", date=task.created_at))
+            created_label.setStyleSheet("color: #888;")
+            layout.addWidget(created_label)
 
         if mode != "done":
             details_btn = QPushButton(tr("common.details"))
@@ -517,7 +692,7 @@ class TaskEditDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, title: str = "", html: str = ""):
         super().__init__(parent)
         self.setWindowTitle(tr("widgets.task_edit_title"))
-        self.resize(420, 320)
+        self.resize(700, 550)
 
         layout = QVBoxLayout(self)
 
@@ -561,10 +736,16 @@ class TaskDetailsDialog(QDialog):
     megtekintése, nem az utólagos átírás.
     """
 
-    def __init__(self, parent: QWidget | None = None, title: str = "", html: str = ""):
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        title: str = "",
+        html: str = "",
+        created_at: str | None = None,
+    ):
         super().__init__(parent)
         self.setWindowTitle(title or tr("widgets.task_details_title"))
-        self.resize(420, 320)
+        self.resize(700, 550)
 
         layout = QVBoxLayout(self)
 
@@ -573,9 +754,18 @@ class TaskDetailsDialog(QDialog):
         viewer.setReadOnly(True)
         layout.addWidget(viewer, 1)
 
+        bottom_row = QHBoxLayout()
+        if created_at:
+            created_label = QLabel(tr("project.task.created_at", date=created_at))
+            created_label.setStyleSheet("color: #888;")
+            bottom_row.addWidget(created_label)
+        bottom_row.addStretch(1)
+
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        bottom_row.addWidget(buttons)
+
+        layout.addLayout(bottom_row)
 
 
 def _text_icon(

@@ -1,4 +1,9 @@
-pyside6==6.11.1
-pyside6_addons==6.11.1
-pyside6_essentials==6.11.1
+# A pyside6 verzió szándékosan követi a csomagolt .deb tényleges
+# függőségét (packaging/deb/control.in: python3-pyside6.qtcore/qtgui/
+# qtwidgets, rendszer/apt-os csomag, verzió-megkötés nélkül) - ne a
+# PyPI legfrissebb verziójára pinneld, hanem arra, ami ténylegesen
+# települ a célrendszeren (jelenleg Debian 13/trixie: 6.8.2.1-4).
+pyside6==6.8.2.1
+pyside6_addons==6.8.2.1
+pyside6_essentials==6.8.2.1
 ruff==0.14.1
