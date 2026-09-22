@@ -16,12 +16,12 @@ case "$BUILD_CHANNEL" in
         PACKAGE_NAME="tervezo-preview"
         APP_DISPLAY_NAME="Tervező (Preview)"
         ;;
-    main)
+    stable)
         PACKAGE_NAME="tervezo"
         APP_DISPLAY_NAME="Tervező"
         ;;
     *)
-        echo "Hiba: .deb csomag csak 'main' vagy 'preview' BUILD_CHANNEL-ből építhető (kapott: $BUILD_CHANNEL)."
+        echo "Hiba: .deb csomag csak 'stable' vagy 'preview' BUILD_CHANNEL-ből építhető (kapott: $BUILD_CHANNEL)."
         exit 1
         ;;
 esac
@@ -96,12 +96,12 @@ fi
 # forrásbeli build_info.py élő git-lekérdezős fallbackja itt nem működne.
 BUILD_COMMIT="$(cd "$PROJECT_DIR" && git rev-parse --short HEAD 2>/dev/null || echo "ismeretlen")"
 BUILD_DATE="$(cd "$PROJECT_DIR" && git log -1 --format=%cd --date=short 2>/dev/null || echo "ismeretlen")"
-cat > "$PACKAGE_DIR/usr/share/$PACKAGE_NAME/build_info.py" <<INNEREOF
+cat > "$PACKAGE_DIR/usr/share/$PACKAGE_NAME/build_info.py" <<EOF
 """Build-időben generált fájl - build_deb.sh írta felül, ne szerkeszd kézzel."""
 
 BUILD_COMMIT: str = "$BUILD_COMMIT"
 BUILD_DATE: str = "$BUILD_DATE"
-INNEREOF
+EOF
 
 sed \
     -e "s/\${PACKAGE_NAME}/$PACKAGE_NAME/g" \
