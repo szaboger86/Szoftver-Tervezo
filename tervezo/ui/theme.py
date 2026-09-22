@@ -1,8 +1,8 @@
 """Alkalmazás vizuális témájának betöltése és alkalmazása.
 
-Jelenleg csak a "light" témát tartalmazza; a "dark" később ugyanígy
-felvehető egy dark.qss fájllal - a tab-scroller nyilak dark-témás SVG-i
-és a load_theme() logikája már felkészítve rá.
+A "light" és "dark" témát tartalmazza (styles/light.qss, styles/dark.qss).
+A kiválasztott témát a Beállítások > Megjelenés > Téma menti el
+(settings.json "theme" mezője, lásd settings.settings.get_theme()).
 """
 
 from __future__ import annotations

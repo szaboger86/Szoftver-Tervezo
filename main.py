@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication
 
 from config import APP_VERSION, BUILD_CHANNEL, ICON_PATH
 from settings import apply_saved_language
-from settings.settings import get_log_level
+from settings.settings import get_log_level, get_theme
 from tervezo.core.app_logging import (
     CRASH_LOG,
     LOG_DIR,
@@ -51,7 +51,7 @@ def main() -> int:
 
     logging.info("QApplication létrejött")
 
-    apply_theme(app, "light")
+    apply_theme(app, get_theme())
     logging.info("Téma alkalmazva")
 
     app.setWindowIcon(QIcon(str(ICON_PATH)))  # ez adja a tálca-/taskbar-ikont

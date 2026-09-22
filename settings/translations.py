@@ -29,6 +29,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.category.general": {"hu": "Általános", "en": "General"},
     "settings.category.appearance": {"hu": "Megjelenés", "en": "Appearance"},
     "settings.category.language": {"hu": "Nyelv", "en": "Language"},
+    "settings.category.theme": {"hu": "Téma", "en": "Theme"},
     "settings.category.tasks": {"hu": "Feladatok", "en": "Tasks"},
     "settings.general.view_mode.label": {
         "hu": "Projekt megnyitás módja:",
@@ -37,6 +38,9 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.language.label": {"hu": "Nyelv:", "en": "Language:"},
     "settings.language.hungarian": {"hu": "Magyar", "en": "Hungarian"},
     "settings.language.english": {"hu": "English", "en": "English"},
+    "settings.theme.label": {"hu": "Téma:", "en": "Theme:"},
+    "settings.theme.light": {"hu": "Világos", "en": "Light"},
+    "settings.theme.dark": {"hu": "Sötét", "en": "Dark"},
     "settings.placeholder.general": {
         "hu": "Általános beállítások – hamarosan.",
         "en": "General settings – coming soon.",
@@ -99,6 +103,10 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     },
     "main.action.new_project_toolbar": {"hu": "+ Új projekt", "en": "+ New project"},
     "main.status_bar.next_task": {"hu": "Következő feladat", "en": "Next task"},
+    "main.status_bar.in_progress_overview": {
+        "hu": "Folyamatban lévő feladatok",
+        "en": "Tasks in progress",
+    },
     # --- Megnyitás / Mentés / Beállítások
     "main.action.open": {"hu": "Megnyitás", "en": "Open"},
     "main.action.save": {"hu": "Mentés", "en": "Save"},
@@ -146,6 +154,31 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "main.project_exists": {
         "hu": "Már van ilyen nevű projekt.",
         "en": "A project with this name already exists.",
+    },
+    "settings.category.projects": {"hu": "Projektek", "en": "Projects"},
+    "settings.projects.overview_label": {
+        "hu": "Válassz egy projektet a bal oldali listából a beállításaihoz.",
+        "en": "Select a project from the list on the left to see its settings.",
+    },
+    "settings.projects.multi_profile_label": {
+        "hu": "Több profil",
+        "en": "Multiple profiles",
+    },
+    "settings.projects.disable_multi_warning_title": {
+        "hu": "Több profil kikapcsolása",
+        "en": "Disable multiple profiles",
+    },
+    "settings.projects.disable_multi_warning_text": {
+        "hu": "A(z) „{name}” projektnek jelenleg több aktív profilja van. A több profil kikapcsolásakor csak az általad kiválasztott profil marad meg a projekt gyökerében, a többi inaktívvá válik (később visszaállítható). Folytatod?",
+        "en": "The project “{name}” currently has multiple active profiles. Disabling multiple profiles will keep only the profile you choose at the project root; the rest will become inactive (they can be restored later). Continue?",
+    },
+    "settings.projects.disable_pick_title": {
+        "hu": "Melyik profilt tartsuk meg?",
+        "en": "Which profile should be kept?",
+    },
+    "settings.projects.disable_pick_label": {
+        "hu": "A(z) „{name}” projektnek több aktív profilja van. Melyiket tartsuk meg profil nélküli módban?",
+        "en": "The project “{name}” has multiple active profiles. Which one should remain after disabling profiles?",
     },
     # -- Névjegy / About
     "main.action.about": {"hu": "Névjegy", "en": "About"},
@@ -365,6 +398,10 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "There are no projects yet.",
     },
     "project.task.start": {"hu": "Elkezdés", "en": "Start"},
+    "project.task.created_at": {
+        "hu": "Bekerült: {date}",
+        "en": "Added: {date}",
+    },
     # --- Formázó eszköztár ---
     "toolbar.bold": {"hu": "Félkövér", "en": "Bold"},
     "toolbar.italic": {"hu": "Dőlt", "en": "Italic"},
@@ -395,6 +432,28 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "Upcoming tasks",
     },
     "main.status_bar.in_progress": {"hu": "Folyamatban:", "en": "In progress"},
+    "main.status_bar.in_progress_popup_title": {
+        "hu": "Folyamatban lévő feladatok",
+        "en": "Tasks in progress",
+    },
+    # --- Profilok ---
+    "project.profile.add_tooltip": {
+        "hu": "Új profil hozzáadása",
+        "en": "Add new profile",
+    },
+    "project.profile.add_title": {"hu": "Új profil", "en": "New profile"},
+    "project.profile.add_name_prompt": {
+        "hu": "Add meg az új profil nevét:",
+        "en": "Enter the name of the new profile:",
+    },
+    "project.profile.invalid_name": {
+        "hu": "Érvénytelen név. Csak betűk, számok, szóköz és kötőjel engedélyezett.",
+        "en": "Invalid name. Only letters, numbers, spaces and hyphens are allowed.",
+    },
+    "project.profile.name_taken": {
+        "hu": "Már létezik „{name}” nevű profil (aktív, inaktív, vagy a kukában).",
+        "en": "A profile named “{name}” already exists (active, inactive, or in trash).",
+    },
 }
 
 
