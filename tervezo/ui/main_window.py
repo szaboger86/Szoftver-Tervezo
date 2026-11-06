@@ -357,7 +357,9 @@ class MainWindow(QMainWindow):
         for project_dir in self.storage.list_projects(self.ws.projects_dir):
             project = self.storage.read_project(project_dir)
             tasks = [
-                t for t in self.storage.read_tasks(project_dir) if t.status == status
+                t
+                for t in self.storage.read_tasks(project_dir)
+                if t.status == status and t.deleted_at is None
             ]
             if not tasks:
                 continue

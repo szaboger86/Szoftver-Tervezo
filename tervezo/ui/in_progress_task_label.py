@@ -60,7 +60,7 @@ class InProgressTaskLabel(QLabel):
         for project_dir in self.storage.list_projects(self.workspace.projects_dir):
             project = self.storage.read_project(project_dir)
             for task in self.storage.read_tasks(project_dir):
-                if task.status == TaskStatus.IN_PROGRESS:
+                if task.status == TaskStatus.IN_PROGRESS and task.deleted_at is None:
                     entries.append((project_dir, project.name, task.title))
 
         self._entries = entries
