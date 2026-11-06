@@ -124,7 +124,7 @@ class TaskOverviewPopup(QFrame):
             tasks = [
                 t
                 for t in self.storage.read_tasks(project_dir)
-                if t.status in self._statuses
+                if t.status in self._statuses and t.deleted_at is None
             ]
             if not tasks:
                 continue
