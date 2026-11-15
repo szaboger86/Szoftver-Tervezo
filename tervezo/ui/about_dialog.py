@@ -18,7 +18,6 @@ from config import APP_VERSION, BUILD_CHANNEL, BUILD_COMMIT, BUILD_DATE, ICON_PA
 from settings.translations import tr
 
 DEVELOPER_NAME = "Szabó Gergely"
-DEVELOPER_URL = "https://github.com/szabogergely26"
 
 
 class AboutDialog(QDialog):
