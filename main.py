@@ -9,7 +9,7 @@ import sys
 # platform-téma integrációját, mielőtt a QApplication létrejönne.
 os.environ.setdefault("QT_QPA_PLATFORMTHEME", "")
 
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication
 
 from config import APP_VERSION, BUILD_CHANNEL, ICON_PATH
@@ -54,7 +54,14 @@ def main() -> int:
     apply_theme(app, get_theme())
     logging.info("Téma alkalmazva")
 
-    app.setWindowIcon(QIcon(str(ICON_PATH)))  # ez adja a tálca-/taskbar-ikont
+    # Wayland: az app-id a .desktop fájl neve (a csomagoló: tervezo / tervezo-preview).
+    # Enélkül a Qt a futtatható nevét ('python3') adja, és a shell nem találja az ikont.
+    desktop_id = "tervezo-preview" if BUILD_CHANNEL == "preview" else "tervezo"
+    QGuiApplication.setDesktopFileName(desktop_id)
+    icon = QIcon.fromTheme(desktop_id)          # telepített csomag: hicolor ikon
+    if icon.isNull():                           # forrásból futtatva: a saját ikonfájl
+        icon = QIcon(str(ICON_PATH))
+    app.setWindowIcon(icon)                     # ez adja a tálca-/taskbar-ikont
 
     logging.info("Nyelv alkalmazva, MainWindow létrehozása előtt")
 
