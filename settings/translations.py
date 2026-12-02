@@ -119,6 +119,49 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "hu": "A munkaterület mentése elkészült:\n{path}",
         "en": "Workspace export completed:\n{path}",
     },
+    # ------------ Adatok szinkronizálása (privát adat-repó, két gép között)
+    "main.action.upload_data": {
+        "hu": "Adatok szinkronizálása (GitHub)",
+        "en": "Sync data (GitHub)",
+    },
+    "main.sync.title": {"hu": "Adatok szinkronizálása", "en": "Sync data"},
+    "main.sync.ask_url": {
+        "hu": "A privát adat-repó címe – előbb hozd létre PRIVÁT tárolóként a github.com/new "
+        "oldalon, README nélkül\n(pl. git@github.com:felhasznalo/szoftvertervezo-adat.git):",
+        "en": "Address of the private data repository – create it first as a PRIVATE repository "
+        "on github.com/new, without README\n(e.g. git@github.com:user/planner-data.git):",
+    },
+    "main.sync.done": {"hu": "Adatok feltöltve.", "en": "Data uploaded."},
+    "main.sync.done_down": {
+        "hu": "A másik gép adatai letöltve.",
+        "en": "Data from the other computer downloaded.",
+    },
+    "main.sync.done_both": {
+        "hu": "Szinkronizálva: letöltve és feltöltve.",
+        "en": "Synced: downloaded and uploaded.",
+    },
+    "main.sync.no_changes": {
+        "hu": "Nincs új változás, minden naprakész.",
+        "en": "No new changes, everything is up to date.",
+    },
+    "main.sync.failed": {
+        "hu": "A szinkronizálás nem sikerült:\n{error}",
+        "en": "Sync failed:\n{error}",
+    },
+    "main.sync.conflict_title": {"hu": "Ütközés", "en": "Conflict"},
+    "main.sync.conflict_text": {
+        "hu": "Ezeket a fájlokat mindkét gépen másképp módosítottad:\n\n{names}\n\n"
+        "Melyik változat maradjon? (A másik sem vész el: a git-történetben megmarad.)",
+        "en": "These files were changed differently on both computers:\n\n{names}\n\n"
+        "Which version should be kept? (The other one stays in the git history.)",
+    },
+    "main.sync.keep_local": {"hu": "Az itteni", "en": "This computer's"},
+    "main.sync.keep_remote": {"hu": "A másik gépé", "en": "The other computer's"},
+    "main.sync.later": {"hu": "Később", "en": "Later"},
+    "main.sync.postponed": {
+        "hu": "Szinkronizálás elhalasztva – a helyi adatok változatlanok.",
+        "en": "Sync postponed – local data unchanged.",
+    },
     "main.import_error_title": {"hu": "Importálási hiba", "en": "Import error"},
     "main.import_conflict_title": {
         "hu": "Ütköző projektek",
