@@ -6,7 +6,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from config import ICON_PATH
+from config import BUILD_CHANNEL, ICON_PATH
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QIcon, QTextDocumentFragment
 from PySide6.QtWidgets import (
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFrame,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMenu,
@@ -40,6 +41,7 @@ from settings.settings import (
 from settings.translations import language_signal, tr
 from tervezo.core.migrate_covers import migrate_absolute_covers
 
+from ..core import data_sync
 from ..core.models import TaskStatus
 from ..core.storage import Storage
 from ..core.workspace import Workspace
@@ -272,6 +274,10 @@ class MainWindow(QMainWindow):
 
         self.file_menu.addSeparator()
 
+        self.upload_data_action = QAction(QIcon.fromTheme("cloud-upload"), "", self)
+        self.upload_data_action.triggered.connect(self.sync_data)
+        self.file_menu.addAction(self.upload_data_action)
+
         # --- Beállítások
         self.settings_action = QAction(QIcon.fromTheme("preferences-system"), "", self)
         self.settings_action.triggered.connect(self.open_settings)
@@ -502,6 +508,8 @@ class MainWindow(QMainWindow):
         self.open_action.setText(tr("main.action.import_workspace"))
         self.save_action.setText(tr("main.action.export_workspace"))
 
+        self.upload_data_action.setText(tr("main.action.upload_data"))
+
         self.settings_action.setText(tr("main.action.settings"))
         self.quit_action.setText(tr("main.action.quit"))
         self.tools_menu.setTitle(tr("main.menu.tools"))
@@ -608,6 +616,81 @@ class MainWindow(QMainWindow):
             self._open_project_in_sidebar(project_dir)
         else:
             self._open_project_in_dialog(project_dir)
+
+    def sync_data(self) -> None:
+        """Fájl → Adatok szinkronizálása (GitHub): a Projektek/ mappa és a privát adat-repó
+        között, mindkét irányban (tervezo/core/data_sync.py)."""
+        repo = self.ws.root
+        # A dev csatorna külön ágra dolgozik, hogy ne keveredjen a telepítettel.
+        branch = "dev" if BUILD_CHANNEL == "dev" else "main"
+
+        # Első alkalommal: a privát adat-repó címe
+        if not data_sync.is_initialized(repo) or not data_sync.remote_url(repo):
+            url, ok = QInputDialog.getText(self, tr("main.sync.title"), tr("main.sync.ask_url"))
+            url = url.strip()
+            if not ok or not url:
+                return
+            result = data_sync.setup(repo, url, branch)
+            if not result.ok:
+                self._sync_failed(result.message)
+                return
+
+        # A jobb oldalon nyitott projekt nem mentett módosításai előtte kerüljenek el
+        if not self._sidebar_confirm_discard():
+            return
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            result = data_sync.sync(repo, branch)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        if result.conflicts:
+            result = self._sync_resolve(repo, branch, result.conflicts)
+            if result is None:
+                return
+        if result.downloaded:
+            # A másik gépről jött adatok: az eddig betöltött állapot elavult
+            self._reset_sidebar_placeholder()
+            self.reload_cards()
+        if not result.ok:
+            self._sync_failed(result.message)
+            return
+        if result.downloaded and result.uploaded:
+            self.show_toast(tr("main.sync.done_both"))
+        elif result.downloaded:
+            self.show_toast(tr("main.sync.done_down"))
+        elif result.uploaded:
+            self.show_toast(tr("main.sync.done"))
+        else:
+            self.show_toast(tr("main.sync.no_changes"))
+
+    def _sync_resolve(self, repo: Path, branch: str, conflicts: list[str]):
+        """Ütközés: melyik változat maradjon? None = később (a beolvasztás visszavonva)."""
+        names = "\n".join(f"- {c}" for c in conflicts[:12])
+        if len(conflicts) > 12:
+            names += f"\n- … (+{len(conflicts) - 12})"
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(tr("main.sync.conflict_title"))
+        box.setText(tr("main.sync.conflict_text", names=names))
+        keep_local = box.addButton(tr("main.sync.keep_local"), QMessageBox.ButtonRole.AcceptRole)
+        keep_remote = box.addButton(tr("main.sync.keep_remote"), QMessageBox.ButtonRole.AcceptRole)
+        later = box.addButton(tr("main.sync.later"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(later)
+        box.exec()
+        if box.clickedButton() is later or box.clickedButton() not in (keep_local, keep_remote):
+            data_sync.abort(repo)
+            self.show_toast(tr("main.sync.postponed"))
+            return None
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            return data_sync.resolve(repo, branch, keep_local=box.clickedButton() is keep_local)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _sync_failed(self, message: str) -> None:
+        QMessageBox.critical(self, tr("main.sync.title"), tr("main.sync.failed", error=message))
 
     def export_workspace(self) -> None:
         default_name = f"Projektek_mentes_{date.today().strftime('%Y-%m-%d')}.zip"  # noqa: DTZ011 (helyi naptári dátum kell, nem UTC)
