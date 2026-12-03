@@ -330,6 +330,23 @@ def local_status(repo: Path, branch: str) -> tuple[int, int]:
     return dirty, int(ahead or 0)
 
 
+def local_signature(repo: Path) -> str:
+    """A nem mentett változások ujjlenyomata (fájlnév + méret + időbélyeg) – ha nem változik,
+    a felhasználó befejezte a szerkesztést, mehet a feltöltés."""
+    if not is_initialized(repo):
+        return ""
+    lines = []
+    for line in _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.splitlines():
+        name = line[3:].strip().strip('"')
+        path = repo / name
+        try:
+            stat = path.stat()
+            lines.append(f"{line[:2]} {name} {stat.st_size} {stat.st_mtime_ns}")
+        except OSError:
+            lines.append(line)
+    return "\n".join(sorted(lines))
+
+
 def check_online(repo: Path) -> SyncResult:
     """Elérhető-e a GitHub (és a tároló): könnyű lekérdezés, nem tölt le adatot."""
     try:
