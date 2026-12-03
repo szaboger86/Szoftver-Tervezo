@@ -20,6 +20,8 @@ from config import BUILD_CHANNEL, USER_DATA_DIR
 LOG_DIR = USER_DATA_DIR / "logs"
 LOG_FILE = LOG_DIR / "tervezo.log"
 CRASH_LOG = LOG_DIR / "crash.log"
+SYNC_LOG = LOG_DIR / "sync.log"  # az adatszinkron külön naplója (tervezo/ui/data_sync_ui.py)
+SYNC_LOGGER = "tervezo.sync"
 
 # main ágon (éles, telepített kiadás) nem írunk konzolra - ott nincs
 # aki nézze, és csak szemetelne egy esetleges terminálba. dev/preview
@@ -55,6 +57,8 @@ class QtLogHandler(logging.Handler):
 # Modul-szintű, egyetlen példány - a LogDialog erre csatlakozik rá,
 # bárhányszor nyitja/zárja meg a felhasználó az ablakot.
 qt_log_handler = QtLogHandler()
+# A szinkron napló élő nézetéhez (a LogDialog „Szinkron napló” választásánál)
+qt_sync_handler = QtLogHandler()
 
 _file_handler: logging.handlers.RotatingFileHandler | None = None
 _console_handler: logging.StreamHandler | None = None
@@ -90,6 +94,25 @@ def setup_logging(level: int = logging.INFO) -> None:
         _console_handler.setFormatter(formatter)
         _console_handler.setLevel(level)
         root.addHandler(_console_handler)
+
+    setup_sync_logging()
+
+
+def setup_sync_logging() -> None:
+    """Az adatszinkron saját naplófájlja (logs/sync.log, rotálva). Minden szinkronkör ide
+    kerül, a standard naplót nem terheli (propagate=False). Többszöri hívásnál nem duplikál."""
+    sync_logger = logging.getLogger(SYNC_LOGGER)
+    if sync_logger.handlers:
+        return
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    formatter = logging.Formatter(fmt="[%(asctime)s] %(levelname)s: %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    handler = logging.handlers.RotatingFileHandler(SYNC_LOG, maxBytes=500_000, backupCount=3, encoding="utf-8")
+    handler.setFormatter(formatter)
+    qt_sync_handler.setFormatter(formatter)
+    sync_logger.setLevel(logging.DEBUG)
+    sync_logger.propagate = False
+    sync_logger.addHandler(handler)
+    sync_logger.addHandler(qt_sync_handler)
 
 
 def set_log_level(level: int) -> None:

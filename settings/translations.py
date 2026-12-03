@@ -290,6 +290,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "sync.kind.start": {"hu": "induláskor", "en": "on start"},
     "sync.kind.connect": {"hu": "bekötés után", "en": "after connecting"},
     "sync.kind.auto": {"hu": "automatikus", "en": "automatic"},
+    "sync.log.start": {"hu": "{kind}: indul", "en": "{kind}: starting"},
     "sync.log.run": {"hu": "{kind}: {text} ({s} mp)", "en": "{kind}: {text} ({s} s)"},
     "sync.log.skipped_unsaved": {
         "hu": "{kind}: kihagyva – mentetlen szerkesztés a nyitott projektben",
