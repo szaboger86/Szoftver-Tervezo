@@ -714,6 +714,26 @@ class MainWindow(QMainWindow):
         dlg.project_deleted.connect(lambda: QTimer.singleShot(0, self.reload_cards))
         dlg.exec()
 
+    def _sidebar_has_unsaved(self) -> bool:
+        """Van-e az oldalsávban nyitott projekt mentetlen módosítással (kérdés nélkül) – a
+        háttérben futó adatszinkron ilyenkor nem tölt le, hogy semmit ne írjon felül."""
+        details = getattr(self, "_sidebar_details", None)
+        if details is None or getattr(details, "_deleted", False):
+            return False
+        try:
+            return details._make_snapshot() != details._last_saved_snapshot
+        except Exception:  # noqa: BLE001 – kétség esetén inkább „van mentetlen”
+            return True
+
+    def _refresh_sidebar_after_sync(self) -> None:
+        """Letöltés után: a nyitott (mentett) projekt újratöltése a friss adatokkal."""
+        project_dir = getattr(self, "_sidebar_project_dir", None)
+        if project_dir is not None and getattr(self, "_sidebar_details", None) is not None \
+                and Path(project_dir).exists() and not self._sidebar_has_unsaved():
+            self._open_project_in_sidebar(Path(project_dir))
+        elif project_dir is not None and not Path(project_dir).exists():
+            self._reset_sidebar_placeholder()
+
     def _sidebar_confirm_discard(self) -> bool:
         """Ha az oldalsávban van nyitott, mentetlen változást tartalmazó
         projekt, rákérdez, mielőtt elveszítenénk (projektváltás vagy
@@ -740,6 +760,7 @@ class MainWindow(QMainWindow):
             self.storage, project_dir, self.details_panel, show_close_button=False
         )
         self._sidebar_details = details
+        self._sidebar_project_dir = project_dir
 
         details.project_changed.connect(lambda: QTimer.singleShot(0, self.reload_cards))
         details.project_deleted.connect(lambda: QTimer.singleShot(0, self.reload_cards))

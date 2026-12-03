@@ -15,6 +15,7 @@ mint kézi szinkronnál (az itteni / a másik gépé / később).
 from __future__ import annotations
 
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -45,7 +46,9 @@ LOG_KEY = "data_sync_log"
 LAST_KEY = "data_sync_last_ok"
 URL_KEY = "data_sync_url"
 LOG_LIMIT = 30
-CHECK_INTERVAL_MS = 5 * 60 * 1000  # időnként ránéz, elérhető-e a GitHub
+CHECK_INTERVAL_MS = 5 * 60 * 1000  # automatikus szinkronnál 5 percenként teljes szinkron (letöltés is)
+LOCAL_POLL_MS = 15 * 1000  # a jelző (· n nincs fent) ilyen gyakran frissül
+IDLE_UPLOAD_S = 60  # ennyi ideig változatlan, fel nem töltött módosítás után magától feltölt
 
 COLORS = {"online": "#27AE60", "offline": "#7F8C8D", "error": "#DA4453", "busy": "#2980B9", "unset": "#7F8C8D"}
 
@@ -104,12 +107,19 @@ class DataSyncController(QObject):
 
         self._timer = QTimer(self)
         self._timer.setInterval(CHECK_INTERVAL_MS)
-        self._timer.timeout.connect(self.check_online)
+        self._timer.timeout.connect(self._periodic)
+        # A helyi változások figyelése: a jelző frissítése és a „nyugalmi” feltöltés
+        self._local_timer = QTimer(self)
+        self._local_timer.setInterval(LOCAL_POLL_MS)
+        self._local_timer.timeout.connect(self._poll_local)
+        self._sig: str | None = None
+        self._sig_since = 0.0
 
         self.state = "online" if self.configured() else "unset"
         self._refresh_indicator()
         if self.configured():
             self._timer.start()
+            self._local_timer.start()
             if auto_enabled():
                 QTimer.singleShot(1500, lambda: self.start_sync(manual=False))
             else:
@@ -150,6 +160,7 @@ class DataSyncController(QObject):
         _set_setting(URL_KEY, url)
         self._log("info", tr("sync.log.url", url=url))
         self._timer.start()
+        self._local_timer.start()
         self._set_state("online")
         QTimer.singleShot(0, lambda: self.start_sync(manual=False))
         return True, ""
@@ -210,6 +221,35 @@ class DataSyncController(QObject):
         self._runner = None
         done(result)
 
+    def _periodic(self) -> None:
+        """5 percenként: automatikus szinkronnál teljes szinkron (a másik gép változásai is
+        lejönnek), különben csak az elérhetőség ellenőrzése."""
+        if auto_enabled():
+            self.start_sync(manual=False)
+        else:
+            self.check_online()
+
+    def _poll_local(self) -> None:
+        """15 mp-enként: a jelző frissítése; automatikus szinkronnál, ha a fel nem töltött
+        módosítás IDLE_UPLOAD_S óta nem változott (befejezted a szerkesztést), feltöltés."""
+        if not self.configured() or self.busy:
+            return
+        self._refresh_indicator()
+        if not auto_enabled() or self.state == "error":
+            return
+        dirty, ahead = data_sync.local_status(self.repo, self.branch)
+        if not dirty and not ahead:
+            self._sig = None
+            return
+        sig = f"{data_sync.local_signature(self.repo)}|{ahead}"
+        now = time.monotonic()
+        if sig != self._sig:
+            self._sig, self._sig_since = sig, now
+            return
+        if now - self._sig_since >= IDLE_UPLOAD_S:
+            self._sig = None
+            self.start_sync(manual=False)
+
     def check_online(self) -> None:
         if not self.configured() or self.busy:
             return
@@ -243,6 +283,8 @@ class DataSyncController(QObject):
             return
         if manual and not self.window._sidebar_confirm_discard():
             return
+        if not manual and self.window._sidebar_has_unsaved():
+            return  # háttérben: mentetlen szerkesztés alatt nem töltünk le – később újra
         self._run(data_sync.sync, lambda r: self._sync_done(r, manual), self.repo, self.branch)
 
     def _sync_done(self, result, manual: bool) -> None:
@@ -259,9 +301,9 @@ class DataSyncController(QObject):
             self._run(data_sync.resolve, lambda r: self._sync_done(r, manual), self.repo, self.branch, choice)
             return
         if result.downloaded:
-            # A másik gépről jött adatok: az eddig betöltött állapot elavult
-            self.window._reset_sidebar_placeholder()
+            # A másik gépről jött adatok: kártyák és a nyitott (mentett) projekt újratöltése
             self.window.reload_cards()
+            self.window._refresh_sidebar_after_sync()
         if not result.ok:
             offline = data_sync.is_network_error(result.message)
             self._set_state("offline" if offline else "error", result.message)
@@ -314,6 +356,7 @@ class DataSyncController(QObject):
             return
         self._quit_done = True
         self._timer.stop()
+        self._local_timer.stop()
         self.window.statusBar().showMessage(tr("sync.state.uploading_quit"))
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         QApplication.processEvents()
