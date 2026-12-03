@@ -46,11 +46,26 @@ LOG_KEY = "data_sync_log"
 LAST_KEY = "data_sync_last_ok"
 URL_KEY = "data_sync_url"
 LOG_LIMIT = 30
-CHECK_INTERVAL_MS = 5 * 60 * 1000  # automatikus szinkronnál 5 percenként teljes szinkron (letöltés is)
+DOWNLOAD_KEY = "data_sync_download_s"  # automatikus szinkronnál ilyen gyakran teljes szinkron (letöltés is)
+DOWNLOAD_CHOICES = (30, 60, 120, 300)
+DEFAULT_DOWNLOAD_S = 60
+VERBOSE_KEY = "data_sync_verbose"  # fejlesztői: minden szinkron a naplóba (mp-re, fajtával, időtartammal)
+TOAST_KEY = "data_sync_toast_all"  # fejlesztői: felugró értesítés minden szinkronnál (automatikusnál is)
+STAMP = "%Y-%m-%d %H:%M:%S"
 LOCAL_POLL_MS = 5 * 1000  # a jelző (· n nincs fent) és a változásfigyelés ilyen gyakran néz rá
 IDLE_KEY = "data_sync_idle_s"  # Beállítások → Szinkronizálás: feltöltés ennyi nyugalom után
 IDLE_CHOICES = (5, 10, 15, 30, 60)
 DEFAULT_IDLE_S = 15
+
+
+def download_seconds() -> int:
+    """Automatikus szinkronnál ilyen gyakran néz rá a GitHubra (a másik gép változásai)."""
+    value = load_settings().get(DOWNLOAD_KEY)
+    return value if value in DOWNLOAD_CHOICES else DEFAULT_DOWNLOAD_S
+
+
+def _flag(key: str) -> bool:
+    return load_settings().get(key) is True
 
 
 def idle_seconds() -> int:
@@ -114,7 +129,9 @@ class DataSyncController(QObject):
         self.indicator.clicked.connect(self.show_details)
 
         self._timer = QTimer(self)
-        self._timer.setInterval(CHECK_INTERVAL_MS)
+        self._timer.setInterval(download_seconds() * 1000)
+        self._run_kind = "manual"
+        self._run_started = 0.0
         self._timer.timeout.connect(self._periodic)
         # A helyi változások figyelése: a jelző frissítése és a „nyugalmi” feltöltés
         self._local_timer = QTimer(self)
@@ -129,7 +146,7 @@ class DataSyncController(QObject):
             self._timer.start()
             self._local_timer.start()
             if auto_enabled():
-                QTimer.singleShot(1500, lambda: self.start_sync(manual=False))
+                QTimer.singleShot(1500, lambda: self.start_sync(manual=False, kind="start"))
             else:
                 QTimer.singleShot(1500, self.check_online)
 
@@ -144,6 +161,21 @@ class DataSyncController(QObject):
         _set_setting(AUTO_KEY, on)
 
     idle_choices = IDLE_CHOICES
+    download_choices = DOWNLOAD_CHOICES
+
+    def download_seconds(self) -> int:
+        return download_seconds()
+
+    def set_download_seconds(self, seconds: int) -> None:
+        if seconds in DOWNLOAD_CHOICES:
+            _set_setting(DOWNLOAD_KEY, seconds)
+            self._timer.setInterval(seconds * 1000)
+
+    def flag(self, name: str) -> bool:
+        return _flag({"verbose": VERBOSE_KEY, "toast": TOAST_KEY}[name])
+
+    def set_flag(self, name: str, on: bool) -> None:
+        _set_setting({"verbose": VERBOSE_KEY, "toast": TOAST_KEY}[name], on)
 
     def idle_seconds(self) -> int:
         return idle_seconds()
@@ -179,7 +211,7 @@ class DataSyncController(QObject):
         self._timer.start()
         self._local_timer.start()
         self._set_state("online")
-        QTimer.singleShot(0, lambda: self.start_sync(manual=False))
+        QTimer.singleShot(0, lambda: self.start_sync(manual=False, kind="connect"))
         return True, ""
 
     def configured(self) -> bool:
@@ -191,7 +223,7 @@ class DataSyncController(QObject):
 
     def _log(self, kind: str, text: str) -> None:
         """kind: ok / info / error – az ablak eseménylistájába (és a beállításokba)."""
-        stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+        stamp = datetime.now().strftime(STAMP)
         self.events.insert(0, [stamp, kind, text])
         del self.events[LOG_LIMIT:]
         _set_setting(LOG_KEY, self.events)
@@ -239,10 +271,10 @@ class DataSyncController(QObject):
         done(result)
 
     def _periodic(self) -> None:
-        """5 percenként: automatikus szinkronnál teljes szinkron (a másik gép változásai is
-        lejönnek), különben csak az elérhetőség ellenőrzése."""
+        """Időzítve (download_seconds): automatikus szinkronnál teljes szinkron (a másik gép
+        változásai is lejönnek), különben csak az elérhetőség ellenőrzése."""
         if auto_enabled():
-            self.start_sync(manual=False)
+            self.start_sync(manual=False, kind="timer")
         else:
             self.check_online()
 
@@ -265,7 +297,7 @@ class DataSyncController(QObject):
             return
         if now - self._sig_since >= idle_seconds():
             self._sig = None
-            self.start_sync(manual=False)
+            self.start_sync(manual=False, kind="idle")
 
     def check_online(self) -> None:
         if not self.configured() or self.busy:
@@ -288,7 +320,7 @@ class DataSyncController(QObject):
 
         self._run(data_sync.check_online, done, self.repo)
 
-    def start_sync(self, manual: bool) -> None:
+    def start_sync(self, manual: bool, kind: str | None = None) -> None:
         """Teljes szinkron a háttérben. Kézi indításnál előbb beköt (cím), és a jobb oldali
         nyitott projekt mentetlen módosításairól kérdez."""
         if self.busy:
@@ -301,7 +333,11 @@ class DataSyncController(QObject):
         if manual and not self.window._sidebar_confirm_discard():
             return
         if not manual and self.window._sidebar_has_unsaved():
+            if _flag(VERBOSE_KEY):
+                self._log("info", tr("sync.log.skipped_unsaved", kind=tr(f"sync.kind.{kind or 'auto'}")))
             return  # háttérben: mentetlen szerkesztés alatt nem töltünk le – később újra
+        self._run_kind = "manual" if manual else (kind or "auto")
+        self._run_started = time.monotonic()
         self._run(data_sync.sync, lambda r: self._sync_done(r, manual), self.repo, self.branch)
 
     def _sync_done(self, result, manual: bool) -> None:
@@ -329,7 +365,7 @@ class DataSyncController(QObject):
                 QMessageBox.critical(self.window, tr("main.sync.title"),
                                      tr("main.sync.failed", error=result.message))
             return
-        self.last_ok = datetime.now().strftime("%Y-%m-%d %H:%M")
+        self.last_ok = datetime.now().strftime(STAMP)
         _set_setting(LAST_KEY, self.last_ok)
         if result.downloaded and result.uploaded:
             text = tr("main.sync.done_both")
@@ -339,10 +375,17 @@ class DataSyncController(QObject):
             text = tr("main.sync.done")
         else:
             text = tr("main.sync.no_changes")
-        if result.downloaded or result.uploaded:
+        verbose, toast_all = _flag(VERBOSE_KEY), _flag(TOAST_KEY)
+        kind = tr(f"sync.kind.{self._run_kind}")
+        seconds = f"{time.monotonic() - self._run_started:.1f}".replace(".", ",")
+        if verbose:
+            self._log("ok", tr("sync.log.run", kind=kind, text=text, s=seconds))
+        elif result.downloaded or result.uploaded:
             self._log("ok", text)
         self._set_state("online")
-        if manual or result.downloaded:
+        if toast_all:
+            self.window.show_toast(tr("sync.toast.run", kind=kind, text=text))
+        elif manual or result.downloaded:
             self.window.show_toast(text)
 
     def _ask_conflict(self, conflicts: list[str]) -> bool | None:
@@ -383,7 +426,7 @@ class DataSyncController(QObject):
             QApplication.restoreOverrideCursor()
         if result.ok:
             if result.uploaded:
-                self.last_ok = datetime.now().strftime("%Y-%m-%d %H:%M")
+                self.last_ok = datetime.now().strftime(STAMP)
                 _set_setting(LAST_KEY, self.last_ok)
                 self._log("ok", tr("sync.log.quit_upload"))
         else:
