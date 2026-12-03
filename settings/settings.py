@@ -6,8 +6,8 @@ import json
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import Property, QPropertyAnimation, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter
+from PySide6.QtCore import Property, QPropertyAnimation, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter
 from PySide6.QtWidgets import (
     QAbstractButton,
     QCheckBox,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMessageBox,
@@ -219,8 +220,14 @@ class SettingsDialog(QDialog):
         *,
         projects_dir: Path | None = None,
         only_trash: bool = False,
+        sync_controller=None,
+        start_page: str | None = None,
     ) -> None:
         super().__init__(parent)
+        # Adatszinkron (tervezo/ui/data_sync_ui.py vezérlője) – a „Szinkronizálás” laphoz;
+        # start_page="sync": rögtön ezen a lapon nyílik (pl. ha még nincs beállítva)
+        self._sync = sync_controller
+        self._start_page = start_page
 
         self.setWindowTitle(tr("settings.title"))
         self.setMinimumSize(600, 400)
@@ -310,6 +317,11 @@ class SettingsDialog(QDialog):
         )
         self._add_top_category(tr("settings.category.tasks"), self._build_tasks_page())
         self._add_top_category(tr("settings.category.trash"), self._build_trash_page())
+        sync_item = None
+        self._sync_item = None
+        if self._sync is not None:
+            sync_item = self._add_top_category(tr("settings.category.sync"), self._build_sync_page())
+            self._sync_item = sync_item
 
         projects_item = self._add_top_category(
             tr("settings.category.projects"), self._build_projects_overview_page()
@@ -319,7 +331,8 @@ class SettingsDialog(QDialog):
         appearance_item.setExpanded(True)
 
         self.category_tree.currentItemChanged.connect(self._on_category_changed)
-        self.category_tree.setCurrentItem(general_item)
+        self.category_tree.setCurrentItem(sync_item if (self._start_page == "sync" and sync_item)
+                                          else general_item)
 
         # --- Alsó gombsor ---
         button_box = QDialogButtonBox(
@@ -557,6 +570,101 @@ class SettingsDialog(QDialog):
 
         return page
 
+    # ---------- Szinkronizálás lap ----------
+    def _build_sync_page(self) -> QWidget:
+        """Adatok szinkronizálása a GitHubbal: leírás, a privát adat-repó címe (kapcsolat-
+        ellenőrzéssel), automatikus szinkron. A mentés (Rendben) köti be / módosítja."""
+        from tervezo.core import data_sync
+
+        c = self._sync
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        intro = QLabel(tr("settings.sync.intro"))
+        intro.setWordWrap(True)
+        intro.setTextFormat(Qt.TextFormat.RichText)
+        layout.addWidget(intro)
+
+        links = QHBoxLayout()
+        new_repo = QPushButton(tr("settings.sync.create_repo"))
+        new_repo.setToolTip("https://github.com/new?name=szoftvertervezo-adat&visibility=private")
+        new_repo.clicked.connect(lambda: QDesktopServices.openUrl(
+            QUrl("https://github.com/new?name=szoftvertervezo-adat&visibility=private")))
+        keys = QPushButton(tr("settings.sync.ssh_keys"))
+        keys.setToolTip("https://github.com/settings/keys")
+        keys.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/settings/keys")))
+        links.addWidget(new_repo)
+        links.addWidget(keys)
+        links.addStretch(1)
+        layout.addLayout(links)
+
+        form = QFormLayout()
+        self.sync_url_edit = QLineEdit(c.current_url() or "")
+        self.sync_url_edit.setPlaceholderText("git@github.com:felhasznalo/szoftvertervezo-adat.git")
+        if not self.sync_url_edit.text():
+            self.sync_url_edit.setText(c.suggested_url())
+        self._sync_initial_url = c.current_url()
+        check = QPushButton(tr("settings.sync.check"))
+        check.clicked.connect(self._check_sync_url)
+        url_row = QHBoxLayout()
+        url_row.addWidget(self.sync_url_edit, 1)
+        url_row.addWidget(check)
+        form.addRow(tr("settings.sync.url"), url_row)
+        self.sync_check_label = QLabel()
+        self.sync_check_label.setWordWrap(True)
+        form.addRow("", self.sync_check_label)
+        self.sync_auto_checkbox = QCheckBox(tr("sync.dialog.auto"))
+        self.sync_auto_checkbox.setChecked(c.auto_enabled())
+        form.addRow("", self.sync_auto_checkbox)
+        where = QLabel(tr("settings.sync.where", folder=str(c.repo), branch=c.branch))
+        where.setWordWrap(True)
+        where.setObjectName("SettingsHint")
+        form.addRow("", where)
+        layout.addLayout(form)
+        state = QLabel(tr("settings.sync.state", state=c.indicator.text()) if c.configured()
+                       else tr("settings.sync.not_set"))
+        layout.addWidget(state)
+        layout.addStretch()
+        self._data_sync = data_sync
+        return page
+
+    def _check_sync_url(self) -> None:
+        url = self.sync_url_edit.text().strip()
+        if not url:
+            self.sync_check_label.setText(tr("settings.sync.empty"))
+            return
+        if self._data_sync.is_code_repo(url, self._sync.code_dir):
+            self.sync_check_label.setText(f"<span style='color:#DA4453'>{tr('settings.sync.is_code')}</span>")
+            return
+        from PySide6.QtWidgets import QApplication
+
+        self.sync_check_label.setText(tr("settings.sync.checking"))
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        QApplication.processEvents()
+        try:
+            result = self._data_sync.check_url(url)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if result.ok:
+            self.sync_check_label.setText(f"<span style='color:#27AE60'>✔ {tr('settings.sync.ok')}</span>")
+        else:
+            self.sync_check_label.setText(f"<span style='color:#DA4453'>✖ {result.message}</span>")
+
+    def _apply_sync(self) -> bool:
+        """Rendben: automatikus szinkron mentése; ha a cím változott, bekötés / átállítás.
+        False: hiba volt – az ablak nyitva marad."""
+        if self._sync is None:
+            return True
+        self._sync.set_auto(self.sync_auto_checkbox.isChecked())
+        url = self.sync_url_edit.text().strip()
+        if not url or url == (self._sync_initial_url or ""):
+            return True
+        ok, message = self._sync.apply_url(url)
+        if not ok:
+            QMessageBox.critical(self, tr("settings.category.sync"), message)
+            if self._sync_item is not None:
+                self.category_tree.setCurrentItem(self._sync_item)
+        return ok
+
     # ---------- Projektek lap ----------
     def _build_projects_overview_page(self) -> QWidget:
         """A "Projektek" felső kategória saját lapja - egyelőre csak egy
@@ -697,6 +805,8 @@ class SettingsDialog(QDialog):
             return
 
         if not self._apply_project_toggle_changes():
+            return
+        if not self._apply_sync():
             return
 
         selected_language = self.language_combo.currentData()

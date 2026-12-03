@@ -162,6 +162,103 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "hu": "Szinkronizálás elhalasztva – a helyi adatok változatlanok.",
         "en": "Sync postponed – local data unchanged.",
     },
+    # ------------ Adatszinkron: állapotjelző (állapotsor bal oldala) és részletek ablak
+    "sync.state.online": {"hu": "Online", "en": "Online"},
+    "sync.state.pending": {"hu": "{n} nincs fent", "en": "{n} not uploaded"},
+    "sync.state.offline": {"hu": "Offline", "en": "Offline"},
+    "sync.state.error": {"hu": "Szinkron-hiba", "en": "Sync error"},
+    "sync.state.busy": {"hu": "Szinkronizálás…", "en": "Syncing…"},
+    "sync.state.unset": {"hu": "Adatszinkron nincs beállítva", "en": "Data sync not set up"},
+    "sync.state.uploading_quit": {
+        "hu": "Adatok feltöltése kilépés előtt…",
+        "en": "Uploading data before quitting…",
+    },
+    "sync.tip.click": {
+        "hu": "Kattints a részletekért (állapot, hibák, automatikus szinkron)",
+        "en": "Click for details (status, errors, automatic sync)",
+    },
+    "sync.tip.last": {"hu": "Utolsó sikeres szinkron: {time}", "en": "Last successful sync: {time}"},
+    "sync.conflict_pending": {
+        "hu": "Ütközés – döntés szükséges.",
+        "en": "Conflict – a decision is needed.",
+    },
+    "sync.log.resolved": {"hu": "Ütközés feloldva: {side} változat maradt.", "en": "Conflict resolved: kept {side}."},
+    "sync.log.back_online": {"hu": "A GitHub újra elérhető.", "en": "GitHub is reachable again."},
+    "sync.log.url": {"hu": "Adat-repó beállítva: {url}", "en": "Data repository set: {url}"},
+    "sync.log.quit_upload": {"hu": "Kilépéskor feltöltve.", "en": "Uploaded on quit."},
+    "sync.log.quit_failed": {
+        "hu": "Kilépéskor nem sikerült feltölteni (a következő indításkor felmegy): {error}",
+        "en": "Upload on quit failed (will be uploaded on next start): {error}",
+    },
+    "sync.dialog.title": {"hu": "Adatszinkron", "en": "Data sync"},
+    "sync.dialog.state": {"hu": "Állapot:", "en": "Status:"},
+    "sync.dialog.url": {"hu": "Adat-repó:", "en": "Data repository:"},
+    "sync.dialog.last": {"hu": "Utolsó sikeres szinkron:", "en": "Last successful sync:"},
+    "sync.dialog.pending": {"hu": "Fel nem töltött:", "en": "Not uploaded:"},
+    "sync.dialog.pending_value": {
+        "hu": "{dirty} nem mentett fájl, {ahead} mentett, de fel nem töltött változás",
+        "en": "{dirty} unsaved file(s), {ahead} saved but not uploaded change(s)",
+    },
+    "sync.dialog.auto": {
+        "hu": "Automatikus szinkron: induláskor letöltés és feltöltés, kilépéskor feltöltés",
+        "en": "Automatic sync: download and upload on start, upload on quit",
+    },
+    "sync.dialog.events": {"hu": "Események és hibák", "en": "Events and errors"},
+    "sync.dialog.sync_now": {"hu": "⇅ Szinkronizálás most", "en": "⇅ Sync now"},
+    "sync.dialog.change_url": {"hu": "Cím módosítása…", "en": "Change address…"},
+    "sync.dialog.close": {"hu": "Bezárás", "en": "Close"},
+    "sync.dialog.no_url": {"hu": "(még nincs beállítva)", "en": "(not set up yet)"},
+    "sync.dialog.no_events": {"hu": "Még nincs esemény.", "en": "No events yet."},
+    # ------------ Beállítások → Szinkronizálás
+    "settings.category.sync": {"hu": "Szinkronizálás", "en": "Sync"},
+    "settings.sync.intro": {
+        "hu": "<b>Adatok szinkronizálása a GitHubbal</b> – a projektjeid (Projektek mappa) két "
+        "gép között, egy <b>privát</b> GitHub-tárolón keresztül. Ami az egyik gépen változott, a "
+        "másikon megjelenik; ha ugyanazt mindkét gépen másképp módosítottad, a program megkérdezi, "
+        "melyik maradjon.<br><br><b>Beállítás (gépenként egyszer):</b><ol>"
+        "<li><b>Tároló létrehozása a GitHubon ↗</b> – a név már kitöltve; <i>Private</i>, README "
+        "nélkül → <i>Create repository</i>. (Ha már megvan, ezt hagyd ki.)</li>"
+        "<li>A gépnek legyen <b>SSH-kulcsa</b> a GitHubon (<i>SSH-kulcsok ↗</i>) – ugyanaz, amivel "
+        "a többi projekted is szinkronizál.</li>"
+        "<li>Lent a <b>cím</b>: git@github.com:… formában (a GitHubon: <i>Code</i> → <i>SSH</i>). "
+        "<b>Kapcsolat ellenőrzése</b>, majd <b>OK</b> – ezzel bekötöd, és rögtön szinkronizál."
+        "</li></ol>Utána: <b>Fájl → Adatok szinkronizálása (GitHub)</b>, vagy bal alul az "
+        "állapotjelző (Online / Offline – kattintásra részletek és hibák).",
+        "en": "<b>Sync data with GitHub</b> – your projects (Projects folder) between two computers "
+        "through a <b>private</b> GitHub repository. Changes made on one computer appear on the other; "
+        "if the same thing was changed differently on both, the program asks which to keep.<br><br>"
+        "<b>Setup (once per computer):</b><ol><li><b>Create repository on GitHub ↗</b> – name "
+        "pre-filled; <i>Private</i>, no README → <i>Create repository</i>. (Skip if it exists.)</li>"
+        "<li>The computer needs an <b>SSH key</b> on GitHub (<i>SSH keys ↗</i>).</li>"
+        "<li>Below, the <b>address</b> in git@github.com:… form (on GitHub: <i>Code</i> → <i>SSH</i>). "
+        "<b>Check connection</b>, then <b>OK</b> – this connects and syncs right away.</li></ol>"
+        "Then: <b>File → Sync data (GitHub)</b>, or the status indicator at the bottom left.",
+    },
+    "settings.sync.create_repo": {"hu": "Tároló létrehozása a GitHubon ↗", "en": "Create repository on GitHub ↗"},
+    "settings.sync.ssh_keys": {"hu": "SSH-kulcsok ↗", "en": "SSH keys ↗"},
+    "settings.sync.url": {"hu": "A privát adat-tároló címe:", "en": "Private data repository address:"},
+    "settings.sync.check": {"hu": "Kapcsolat ellenőrzése", "en": "Check connection"},
+    "settings.sync.checking": {"hu": "Ellenőrzés…", "en": "Checking…"},
+    "settings.sync.ok": {
+        "hu": "Elérhető – az OK gombbal bekötöd.",
+        "en": "Reachable – press OK to connect.",
+    },
+    "settings.sync.empty": {"hu": "Add meg a címet.", "en": "Enter the address."},
+    "settings.sync.is_code": {
+        "hu": "Ez a Szoftver-Tervező KÓDJÁNAK a tárolója – a külön, privát adat-tároló címe kell.",
+        "en": "This is the program's CODE repository – the separate private data repository is needed.",
+    },
+    "settings.sync.where": {
+        "hu": "Adatmappa: {folder} · ág a tárolóban: {branch} (a fejlesztői és a stabil változat "
+        "külön ágra dolgozik)",
+        "en": "Data folder: {folder} · branch in the repository: {branch} (development and stable "
+        "versions use separate branches)",
+    },
+    "settings.sync.state": {"hu": "Jelenlegi állapot: {state}", "en": "Current status: {state}"},
+    "settings.sync.not_set": {
+        "hu": "Még nincs beállítva – a cím megadása után az OK gomb köti be.",
+        "en": "Not set up yet – enter the address and press OK to connect.",
+    },
     "main.import_error_title": {"hu": "Importálási hiba", "en": "Import error"},
     "main.import_conflict_title": {
         "hu": "Ütköző projektek",
