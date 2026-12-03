@@ -200,8 +200,10 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "{dirty} unsaved file(s), {ahead} saved but not uploaded change(s)",
     },
     "sync.dialog.auto": {
-        "hu": "Automatikus szinkron: induláskor letöltés és feltöltés, kilépéskor feltöltés",
-        "en": "Automatic sync: download and upload on start, upload on quit",
+        "hu": "Automatikus szinkron: induláskor, futás közben (módosítás után 1 perccel feltölt, "
+        "5 percenként a másik gép változásait is lehozza) és kilépéskor",
+        "en": "Automatic sync: on start, while running (uploads 1 minute after a change, fetches the "
+        "other computer's changes every 5 minutes) and on quit",
     },
     "sync.dialog.events": {"hu": "Események és hibák", "en": "Events and errors"},
     "sync.dialog.sync_now": {"hu": "⇅ Szinkronizálás most", "en": "⇅ Sync now"},
