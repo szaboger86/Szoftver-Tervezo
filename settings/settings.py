@@ -626,6 +626,17 @@ class SettingsDialog(QDialog):
         self.sync_idle_combo.setEnabled(self.sync_auto_checkbox.isChecked())
         self.sync_auto_checkbox.toggled.connect(self.sync_idle_combo.setEnabled)
         form.addRow(tr("settings.sync.idle"), self.sync_idle_combo)
+        # A másik gép változásai: ilyen gyakran néz rá (könnyű lekérdezés, ha nincs új, nem tölt le)
+        self.sync_download_combo = QComboBox()
+        for seconds in c.download_choices:
+            label = (tr("settings.sync.every_seconds", n=str(seconds)) if seconds < 60
+                     else tr("settings.sync.every_minutes", n=str(seconds // 60)))
+            self.sync_download_combo.addItem(label, seconds)
+        self.sync_download_combo.setCurrentIndex(max(0, self.sync_download_combo.findData(c.download_seconds())))
+        self.sync_download_combo.setToolTip(tr("settings.sync.download_tip"))
+        self.sync_download_combo.setEnabled(self.sync_auto_checkbox.isChecked())
+        self.sync_auto_checkbox.toggled.connect(self.sync_download_combo.setEnabled)
+        form.addRow(tr("settings.sync.download"), self.sync_download_combo)
         where = QLabel(tr("settings.sync.where", folder=str(c.repo), branch=c.branch))
         where.setWordWrap(True)
         where.setObjectName("SettingsHint")
@@ -634,6 +645,19 @@ class SettingsDialog(QDialog):
         state = QLabel(tr("settings.sync.state", state=c.indicator.text()) if c.configured()
                        else tr("settings.sync.not_set"))
         layout.addWidget(state)
+
+        # Fejlesztői (hibakereséshez): részletes napló, értesítés minden szinkronnál
+        dev_title = QLabel(f"<b>{tr('settings.sync.dev_title')}</b>")
+        layout.addSpacing(8)
+        layout.addWidget(dev_title)
+        self.sync_verbose_checkbox = QCheckBox(tr("settings.sync.verbose"))
+        self.sync_verbose_checkbox.setToolTip(tr("settings.sync.verbose_tip"))
+        self.sync_verbose_checkbox.setChecked(c.flag("verbose"))
+        self.sync_toast_checkbox = QCheckBox(tr("settings.sync.toast_all"))
+        self.sync_toast_checkbox.setToolTip(tr("settings.sync.toast_tip"))
+        self.sync_toast_checkbox.setChecked(c.flag("toast"))
+        layout.addWidget(self.sync_verbose_checkbox)
+        layout.addWidget(self.sync_toast_checkbox)
         layout.addStretch()
         self._data_sync = data_sync
         return page
@@ -667,6 +691,9 @@ class SettingsDialog(QDialog):
             return True
         self._sync.set_auto(self.sync_auto_checkbox.isChecked())
         self._sync.set_idle_seconds(self.sync_idle_combo.currentData())
+        self._sync.set_download_seconds(self.sync_download_combo.currentData())
+        self._sync.set_flag("verbose", self.sync_verbose_checkbox.isChecked())
+        self._sync.set_flag("toast", self.sync_toast_checkbox.isChecked())
         url = self.sync_url_edit.text().strip()
         if not url or url == (self._sync_initial_url or ""):
             return True

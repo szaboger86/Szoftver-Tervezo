@@ -252,6 +252,50 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "If nothing else changes for this long after an edit, the program uploads automatically.\n"
         "Shorter: appears sooner on the other computer; longer: uploads less often while typing.",
     },
+    "settings.sync.download": {"hu": "A másik gép változásai:", "en": "Other computer's changes:"},
+    "settings.sync.every_seconds": {"hu": "{n} mp-enként", "en": "every {n} s"},
+    "settings.sync.every_minutes": {"hu": "{n} percenként", "en": "every {n} min"},
+    "settings.sync.download_tip": {
+        "hu": "Ilyen gyakran néz rá a GitHubra, hogy a másik gép feltöltött-e valamit (könnyű\n"
+        "lekérdezés; ha nincs új, nem tölt le). Ennyi idő alatt jelenik meg itt a másik gép módosítása.",
+        "en": "How often to check GitHub for the other computer's uploads (light request;\n"
+        "nothing is downloaded if there is nothing new).",
+    },
+    "settings.sync.dev_title": {
+        "hu": "Fejlesztői beállítások (hibakereséshez)",
+        "en": "Developer settings (for debugging)",
+    },
+    "settings.sync.verbose": {
+        "hu": "Részletes napló: minden szinkron (az automatikus is) másodpercre pontosan",
+        "en": "Detailed log: every sync (automatic too), to the second",
+    },
+    "settings.sync.verbose_tip": {
+        "hu": "Az Adatszinkron ablak eseménylistájában: mikor (mp-re), milyen fajta (kézi / módosítás\n"
+        "utáni / időzített / induláskor), mi történt, és mennyi ideig tartott. A mentetlen\n"
+        "szerkesztés miatt kihagyott köröket is jelzi.",
+        "en": "In the Data sync window's event list: when (to the second), which kind, what happened\n"
+        "and how long it took. Runs skipped because of unsaved edits are listed too.",
+    },
+    "settings.sync.toast_all": {
+        "hu": "Felugró értesítés minden szinkronnál (az automatikusnál is)",
+        "en": "Pop-up notification on every sync (automatic too)",
+    },
+    "settings.sync.toast_tip": {
+        "hu": "Alapból csak kézi szinkronnál és letöltésnél jelenik meg.",
+        "en": "By default only for manual sync and downloads.",
+    },
+    "sync.kind.manual": {"hu": "kézi", "en": "manual"},
+    "sync.kind.idle": {"hu": "módosítás után", "en": "after a change"},
+    "sync.kind.timer": {"hu": "időzített", "en": "scheduled"},
+    "sync.kind.start": {"hu": "induláskor", "en": "on start"},
+    "sync.kind.connect": {"hu": "bekötés után", "en": "after connecting"},
+    "sync.kind.auto": {"hu": "automatikus", "en": "automatic"},
+    "sync.log.run": {"hu": "{kind}: {text} ({s} mp)", "en": "{kind}: {text} ({s} s)"},
+    "sync.log.skipped_unsaved": {
+        "hu": "{kind}: kihagyva – mentetlen szerkesztés a nyitott projektben",
+        "en": "{kind}: skipped – unsaved edits in the open project",
+    },
+    "sync.toast.run": {"hu": "{text} ({kind})", "en": "{text} ({kind})"},
     "settings.sync.check": {"hu": "Kapcsolat ellenőrzése", "en": "Check connection"},
     "settings.sync.checking": {"hu": "Ellenőrzés…", "en": "Checking…"},
     "settings.sync.ok": {
