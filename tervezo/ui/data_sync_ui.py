@@ -47,8 +47,16 @@ LAST_KEY = "data_sync_last_ok"
 URL_KEY = "data_sync_url"
 LOG_LIMIT = 30
 CHECK_INTERVAL_MS = 5 * 60 * 1000  # automatikus szinkronnál 5 percenként teljes szinkron (letöltés is)
-LOCAL_POLL_MS = 15 * 1000  # a jelző (· n nincs fent) ilyen gyakran frissül
-IDLE_UPLOAD_S = 60  # ennyi ideig változatlan, fel nem töltött módosítás után magától feltölt
+LOCAL_POLL_MS = 5 * 1000  # a jelző (· n nincs fent) és a változásfigyelés ilyen gyakran néz rá
+IDLE_KEY = "data_sync_idle_s"  # Beállítások → Szinkronizálás: feltöltés ennyi nyugalom után
+IDLE_CHOICES = (5, 10, 15, 30, 60)
+DEFAULT_IDLE_S = 15
+
+
+def idle_seconds() -> int:
+    """Ennyi ideig változatlan, fel nem töltött módosítás után tölt fel magától."""
+    value = load_settings().get(IDLE_KEY)
+    return value if value in IDLE_CHOICES else DEFAULT_IDLE_S
 
 COLORS = {"online": "#27AE60", "offline": "#7F8C8D", "error": "#DA4453", "busy": "#2980B9", "unset": "#7F8C8D"}
 
@@ -134,6 +142,15 @@ class DataSyncController(QObject):
 
     def set_auto(self, on: bool) -> None:
         _set_setting(AUTO_KEY, on)
+
+    idle_choices = IDLE_CHOICES
+
+    def idle_seconds(self) -> int:
+        return idle_seconds()
+
+    def set_idle_seconds(self, seconds: int) -> None:
+        if seconds in IDLE_CHOICES:
+            _set_setting(IDLE_KEY, seconds)
 
     def current_url(self) -> str:
         url = data_sync.remote_url(self.repo)
@@ -246,7 +263,7 @@ class DataSyncController(QObject):
         if sig != self._sig:
             self._sig, self._sig_since = sig, now
             return
-        if now - self._sig_since >= IDLE_UPLOAD_S:
+        if now - self._sig_since >= idle_seconds():
             self._sig = None
             self.start_sync(manual=False)
 
@@ -402,6 +419,7 @@ class SyncStatusDialog(QDialog):
         layout.addLayout(form)
 
         self.auto_check = QCheckBox(tr("sync.dialog.auto"))
+        self.auto_check.setToolTip(tr("sync.dialog.auto_tip"))
         self.auto_check.setChecked(auto_enabled())
         self.auto_check.toggled.connect(lambda on: _set_setting(AUTO_KEY, on))
         layout.addWidget(self.auto_check)

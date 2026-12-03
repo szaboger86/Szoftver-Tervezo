@@ -613,8 +613,19 @@ class SettingsDialog(QDialog):
         self.sync_check_label.setWordWrap(True)
         form.addRow("", self.sync_check_label)
         self.sync_auto_checkbox = QCheckBox(tr("sync.dialog.auto"))
+        self.sync_auto_checkbox.setToolTip(tr("sync.dialog.auto_tip"))
         self.sync_auto_checkbox.setChecked(c.auto_enabled())
         form.addRow("", self.sync_auto_checkbox)
+        # Feltöltés ennyi nyugalom után (a módosítás óta változatlan) – kipróbálható, melyik jobb
+        self.sync_idle_combo = QComboBox()
+        for seconds in c.idle_choices:
+            label = tr("settings.sync.idle_minute") if seconds == 60 else tr("settings.sync.idle_seconds", n=str(seconds))
+            self.sync_idle_combo.addItem(label, seconds)
+        self.sync_idle_combo.setCurrentIndex(max(0, self.sync_idle_combo.findData(c.idle_seconds())))
+        self.sync_idle_combo.setToolTip(tr("settings.sync.idle_tip"))
+        self.sync_idle_combo.setEnabled(self.sync_auto_checkbox.isChecked())
+        self.sync_auto_checkbox.toggled.connect(self.sync_idle_combo.setEnabled)
+        form.addRow(tr("settings.sync.idle"), self.sync_idle_combo)
         where = QLabel(tr("settings.sync.where", folder=str(c.repo), branch=c.branch))
         where.setWordWrap(True)
         where.setObjectName("SettingsHint")
@@ -655,6 +666,7 @@ class SettingsDialog(QDialog):
         if self._sync is None:
             return True
         self._sync.set_auto(self.sync_auto_checkbox.isChecked())
+        self._sync.set_idle_seconds(self.sync_idle_combo.currentData())
         url = self.sync_url_edit.text().strip()
         if not url or url == (self._sync_initial_url or ""):
             return True
