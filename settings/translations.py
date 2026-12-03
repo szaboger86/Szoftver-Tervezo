@@ -200,10 +200,14 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "{dirty} unsaved file(s), {ahead} saved but not uploaded change(s)",
     },
     "sync.dialog.auto": {
-        "hu": "Automatikus szinkron: induláskor, futás közben (módosítás után 1 perccel feltölt, "
-        "5 percenként a másik gép változásait is lehozza) és kilépéskor",
-        "en": "Automatic sync: on start, while running (uploads 1 minute after a change, fetches the "
-        "other computer's changes every 5 minutes) and on quit",
+        "hu": "Automatikus szinkron (induláskor, futás közben és kilépéskor)",
+        "en": "Automatic sync (on start, while running and on quit)",
+    },
+    "sync.dialog.auto_tip": {
+        "hu": "Induláskor le- és feltölt; futás közben módosítás után (a lenti idő elteltével) feltölt,\n"
+        "és 5 percenként a másik gép változásait is lehozza; kilépéskor feltölt.",
+        "en": "On start: download and upload; while running: uploads after a change (after the delay "
+        "below)\nand fetches the other computer's changes every 5 minutes; on quit: uploads.",
     },
     "sync.dialog.events": {"hu": "Események és hibák", "en": "Events and errors"},
     "sync.dialog.sync_now": {"hu": "⇅ Szinkronizálás most", "en": "⇅ Sync now"},
@@ -239,6 +243,15 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.sync.create_repo": {"hu": "Tároló létrehozása a GitHubon ↗", "en": "Create repository on GitHub ↗"},
     "settings.sync.ssh_keys": {"hu": "SSH-kulcsok ↗", "en": "SSH keys ↗"},
     "settings.sync.url": {"hu": "A privát adat-tároló címe:", "en": "Private data repository address:"},
+    "settings.sync.idle": {"hu": "Feltöltés módosítás után:", "en": "Upload after a change:"},
+    "settings.sync.idle_seconds": {"hu": "{n} mp nyugalom után", "en": "after {n} s idle"},
+    "settings.sync.idle_minute": {"hu": "1 perc nyugalom után", "en": "after 1 minute idle"},
+    "settings.sync.idle_tip": {
+        "hu": "Ha a módosítás óta ennyi ideig nem változtatsz tovább, a program magától feltölti.\n"
+        "Rövidebb: hamarabb látszik a másik gépen; hosszabb: gépelés közben ritkábban tölt fel.",
+        "en": "If nothing else changes for this long after an edit, the program uploads automatically.\n"
+        "Shorter: appears sooner on the other computer; longer: uploads less often while typing.",
+    },
     "settings.sync.check": {"hu": "Kapcsolat ellenőrzése", "en": "Check connection"},
     "settings.sync.checking": {"hu": "Ellenőrzés…", "en": "Checking…"},
     "settings.sync.ok": {
