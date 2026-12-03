@@ -14,6 +14,7 @@ mint kézi szinkronnál (az itteni / a másik gépé / később).
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from datetime import datetime
@@ -40,6 +41,11 @@ from settings.settings import load_settings, save_settings
 from settings.translations import tr
 
 from ..core import data_sync
+from ..core.app_logging import SYNC_LOGGER, setup_sync_logging
+
+# logs/sync.log – MINDEN szinkronkör ide kerül (a beállítástól függetlenül);
+# az Adatszinkron ablak eseménylistája csak a fontosakat mutatja (részletes naplóval mindet)
+_flog = logging.getLogger(SYNC_LOGGER)
 
 AUTO_KEY = "data_sync_auto"
 LOG_KEY = "data_sync_log"
@@ -111,6 +117,7 @@ class DataSyncController(QObject):
 
     def __init__(self, window) -> None:
         super().__init__(window)
+        setup_sync_logging()
         self.window = window
         self.repo: Path = window.ws.root
         # A dev csatorna külön ágra dolgozik, hogy ne keveredjen a telepítettel
@@ -221,8 +228,10 @@ class DataSyncController(QObject):
     def busy(self) -> bool:
         return self._runner is not None
 
-    def _log(self, kind: str, text: str) -> None:
+    def _log(self, kind: str, text: str, to_file: bool = True) -> None:
         """kind: ok / info / error – az ablak eseménylistájába (és a beállításokba)."""
+        if to_file:
+            _flog.log(logging.ERROR if kind == "error" else logging.INFO, text.replace("\n", " | "))
         stamp = datetime.now().strftime(STAMP)
         self.events.insert(0, [stamp, kind, text])
         del self.events[LOG_LIMIT:]
@@ -333,10 +342,14 @@ class DataSyncController(QObject):
         if manual and not self.window._sidebar_confirm_discard():
             return
         if not manual and self.window._sidebar_has_unsaved():
+            text = tr("sync.log.skipped_unsaved", kind=tr(f"sync.kind.{kind or 'auto'}"))
             if _flag(VERBOSE_KEY):
-                self._log("info", tr("sync.log.skipped_unsaved", kind=tr(f"sync.kind.{kind or 'auto'}")))
+                self._log("info", text)
+            else:
+                _flog.info(text)
             return  # háttérben: mentetlen szerkesztés alatt nem töltünk le – később újra
         self._run_kind = "manual" if manual else (kind or "auto")
+        _flog.info(tr("sync.log.start", kind=tr(f"sync.kind.{self._run_kind}")))
         self._run_started = time.monotonic()
         self._run(data_sync.sync, lambda r: self._sync_done(r, manual), self.repo, self.branch)
 
@@ -378,10 +391,14 @@ class DataSyncController(QObject):
         verbose, toast_all = _flag(VERBOSE_KEY), _flag(TOAST_KEY)
         kind = tr(f"sync.kind.{self._run_kind}")
         seconds = f"{time.monotonic() - self._run_started:.1f}".replace(".", ",")
+        line = tr("sync.log.run", kind=kind, text=text, s=seconds)
         if verbose:
-            self._log("ok", tr("sync.log.run", kind=kind, text=text, s=seconds))
+            self._log("ok", line)
         elif result.downloaded or result.uploaded:
-            self._log("ok", text)
+            self._log("ok", text, to_file=False)
+            _flog.info(line)
+        else:
+            _flog.info(line)  # a naplófájlba minden kör bekerül
         self._set_state("online")
         if toast_all:
             self.window.show_toast(tr("sync.toast.run", kind=kind, text=text))
