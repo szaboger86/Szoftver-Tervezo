@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -14,7 +15,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from tervezo.core.app_logging import CRASH_LOG, LOG_FILE, qt_log_handler
+from tervezo.core.app_logging import CRASH_LOG, LOG_FILE, SYNC_LOG, qt_log_handler, qt_sync_handler
+
+# A választható naplók: (felirat, fájl, élő frissítés jelforrása vagy None)
+SOURCES = (
+    ("Standard napló", LOG_FILE, qt_log_handler),
+    ("Crash napló (súlyos hibák)", CRASH_LOG, None),
+    ("Szinkron napló (adatszinkron)", SYNC_LOG, qt_sync_handler),
+)
 
 # Csak a szint-címke színe változik, a sor többi része alapszínű marad.
 LEVEL_COLORS = {
@@ -41,13 +49,22 @@ class LogDialog(QDialog):
 
         layout = QVBoxLayout(self)
 
-        self.path_label = QLabel(f"Log fájl: {LOG_FILE}")
+        # Felül: melyik napló (standard / crash / szinkron)
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Napló:"))
+        self.source_combo = QComboBox()
+        for label, _path, _handler in SOURCES:
+            self.source_combo.addItem(label)
+        self.source_combo.currentIndexChanged.connect(self._on_source_changed)
+        top.addWidget(self.source_combo)
+        top.addStretch(1)
+        layout.addLayout(top)
+        self._source = 0
+        self._live = None
+
+        self.path_label = QLabel()
         self.path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.path_label)
-
-        self.crash_path_label = QLabel(f"Súlyos hiba esetén itt: {CRASH_LOG}")
-        self.crash_path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(self.crash_path_label)
 
         self.text_view = QPlainTextEdit()
         self.text_view.setReadOnly(True)
@@ -75,19 +92,42 @@ class LogDialog(QDialog):
 
         layout.addLayout(button_row)
 
+        self._on_source_changed(0)
+
+    # ---------- Napló választása ----------
+    @property
+    def _file(self):
+        return SOURCES[self._source][1]
+
+    def _on_source_changed(self, index: int) -> None:
+        """Másik napló: útvonal, tartalom és az élő frissítés forrása is átáll."""
+        self._disconnect_live()
+        self._source = max(0, index)
+        self.path_label.setText(f"Log fájl: {self._file}")
         self.reload_log()
-        qt_log_handler.log_record.connect(self._on_live_record)
+        handler = SOURCES[self._source][2]
+        if handler is not None:
+            handler.log_record.connect(self._on_live_record)
+            self._live = handler
+
+    def _disconnect_live(self) -> None:
+        if self._live is not None:
+            try:
+                self._live.log_record.disconnect(self._on_live_record)
+            except (TypeError, RuntimeError):
+                pass
+            self._live = None
 
     # ---------- Betöltés / élő frissítés ----------
     def reload_log(self) -> None:
         self.text_view.clear()
-        if not LOG_FILE.exists():
-            self.text_view.setPlainText("(még nincs log fájl)")
+        if not self._file.exists():
+            self.text_view.setPlainText("(még nincs ilyen naplófájl)")
             return
         try:
-            content = LOG_FILE.read_text(encoding="utf-8")
+            content = self._file.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
-            self.text_view.setPlainText(f"Nem sikerült beolvasni a log fájlt: {exc}")
+            self.text_view.setPlainText(f"Nem sikerült beolvasni a naplófájlt: {exc}")
             return
 
         for line in content.splitlines():
@@ -123,17 +163,13 @@ class LogDialog(QDialog):
 
     # ---------- Gombok ----------
     def _on_open_log_file(self) -> None:
-        target = LOG_FILE if LOG_FILE.exists() else LOG_FILE.parent
+        target = self._file if self._file.exists() else self._file.parent
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
 
     def _on_copy(self) -> None:
         QApplication.clipboard().setText(self.text_view.toPlainText())
 
     def closeEvent(self, event) -> None:
-        try:
-            qt_log_handler.log_record.disconnect(self._on_live_record)
-        except TypeError:
-             # Már le volt iratkozva (pl. app-kilépéskor a MainWindow
-            # újra bezárja ezt az ablakot) - ez nem hiba.
-            pass
+        # Már le lehetett iratkozva (pl. app-kilépéskor a MainWindow újra bezárja) – nem hiba
+        self._disconnect_live()
         super().closeEvent(event)
