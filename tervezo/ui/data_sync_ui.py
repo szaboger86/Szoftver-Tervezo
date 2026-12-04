@@ -15,6 +15,7 @@ mint kézi szinkronnál (az itteni / a másik gépé / később).
 from __future__ import annotations
 
 import logging
+import socket
 import threading
 import time
 from datetime import datetime
@@ -41,7 +42,7 @@ from settings.settings import load_settings, save_settings
 from settings.translations import tr
 
 from ..core import data_sync
-from ..core.change_summary import title_for
+from ..core.change_summary import last_upload, title_for
 from ..core.app_logging import SYNC_LOGGER, setup_sync_logging
 
 # logs/sync.log – MINDEN szinkronkör ide kerül (a beállítástól függetlenül);
@@ -121,6 +122,7 @@ class DataSyncController(QObject):
         super().__init__(window)
         setup_sync_logging()
         self.window = window
+        self.host = socket.gethostname()  # ez a gép (a commitokban is ez szerepel)
         self.repo: Path = window.ws.root
         # A dev csatorna külön ágra dolgozik, hogy ne keveredjen a telepítettel
         self.branch = "dev" if BUILD_CHANNEL == "dev" else "main"
@@ -264,9 +266,24 @@ class DataSyncController(QObject):
         tip = [tr("sync.tip.click")]
         if self.last_ok:
             tip.insert(0, tr("sync.tip.last", time=self.last_ok))
+        if self.configured() and not self.busy:
+            who, when = self.last_remote_upload()
+            line = tr("sync.tip.where", branch=self.branch_label(), host=self.host)
+            if who:
+                line += " · " + tr("sync.tip.last_upload", host=who, time=when[11:16] if len(when) >= 16 else when)
+            tip.insert(0, line)
         if self.message and self.state in ("error", "offline"):
             tip.insert(0, self.message.splitlines()[0])
         self.indicator.setToolTip("\n".join(tip))
+
+    def branch_label(self) -> str:
+        return tr("sync.branch.main" if self.branch == "main" else "sync.branch.dev", branch=self.branch)
+
+    def last_remote_upload(self) -> tuple[str, str]:
+        """Ki és mikor töltötte fel a GitHubon lévő legutóbbi állapotot (a legutóbbi letöltés szerint)."""
+        if not self.configured():
+            return "", ""
+        return last_upload(self.repo, f"origin/{self.branch}")
 
     # ------------------------------------------------------------ műveletek
 
@@ -404,7 +421,7 @@ class DataSyncController(QObject):
         # Mi ment fel / mi jött le – emberi nyelven (change_summary), a naplóba és az eseményekbe
         source = ", ".join(result.sources) or tr("sync.other_machine")
         if result.uploaded and result.sent:
-            self._log("ok", tr("sync.log.sent", title=title_for(result.sent)) + "\n"
+            self._log("ok", tr("sync.log.sent", host=self.host, title=title_for(result.sent)) + "\n"
                       + "\n".join(f"• {x}" for x in result.sent), to_file=False)
             for x in result.sent:
                 _flog.info(f"  ↑ {x}")
@@ -489,6 +506,9 @@ class SyncStatusDialog(QDialog):
         layout = QVBoxLayout(self)
 
         form = QFormLayout()
+        self.host_label = QLabel(controller.host)
+        self.branch_label = QLabel(controller.branch_label())
+        self.uploader_label = QLabel()
         self.state_label = QLabel()
         self.url_label = QLabel()
         self.url_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -496,9 +516,12 @@ class SyncStatusDialog(QDialog):
         self.pending_label = QLabel()
         self.message_label = QLabel()
         self.message_label.setWordWrap(True)
+        form.addRow(tr("sync.dialog.this_host"), self.host_label)
+        form.addRow(tr("sync.dialog.branch"), self.branch_label)
         form.addRow(tr("sync.dialog.state"), self.state_label)
         form.addRow(tr("sync.dialog.url"), self.url_label)
         form.addRow(tr("sync.dialog.last"), self.last_label)
+        form.addRow(tr("sync.dialog.last_upload"), self.uploader_label)
         form.addRow(tr("sync.dialog.pending"), self.pending_label)
         form.addRow("", self.message_label)
         layout.addLayout(form)
@@ -548,6 +571,8 @@ class SyncStatusDialog(QDialog):
         self.state_label.setText(f"<span style='color:{COLORS[c.state]}'>{c.indicator.text()}</span>")
         self.url_label.setText(data_sync.remote_url(c.repo) if configured else tr("sync.dialog.no_url"))
         self.last_label.setText(c.last_ok or "–")
+        who, when = c.last_remote_upload() if configured and not c.busy else ("", "")
+        self.uploader_label.setText(f"{who}, {when}" if who else "–")
         dirty, ahead = data_sync.local_status(c.repo, c.branch) if configured else (0, 0)
         self.pending_label.setText(tr("sync.dialog.pending_value", dirty=str(dirty), ahead=str(ahead)))
         show_msg = c.state in ("error", "offline") and bool(c.message)
