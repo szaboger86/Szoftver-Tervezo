@@ -327,6 +327,14 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "Every sync run is also written to the log file: Tools → Log → Sync log (logs/sync.log).",
     },
     "settings.sync.check": {"hu": "Kapcsolat ellenőrzése", "en": "Check connection"},
+    "settings.sync.why_prefilled": {
+        "hu": "Honnan jön a javasolt cím? (Súgó)",
+        "en": "Where does the suggested address come from? (Help)",
+    },
+    "settings.sync.why_prefilled_tip": {
+        "hu": "A gépen lévő SSH-kulcs alapján – másik gépen más vagy üres",
+        "en": "From this machine's SSH key – different or empty on another machine",
+    },
     "settings.sync.checking": {"hu": "Ellenőrzés…", "en": "Checking…"},
     "settings.sync.ok": {
         "hu": "Elérhető – az OK gombbal bekötöd.",
@@ -411,6 +419,18 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     },
     # -- Névjegy / About
     "main.action.about": {"hu": "Névjegy", "en": "About"},
+    "main.action.help_topics": {"hu": "Témakörök…", "en": "Help topics…"},
+    "help.window_title": {"hu": "Szoftver-Tervező – Súgó", "en": "Software-Designer – Help"},
+    "help.back": {"hu": "Vissza", "en": "Back"},
+    "help.forward": {"hu": "Előre", "en": "Forward"},
+    "help.home": {"hu": "⌂ Főoldal", "en": "⌂ Home"},
+    "help.home_tip": {"hu": "Az első témakör", "en": "The first topic"},
+    "help.search_placeholder": {
+        "hu": "Keresés a súgóban… (pl. kuka, szinkron, SSH)",
+        "en": "Search help… (e.g. trash, sync, SSH)",
+    },
+    "help.found": {"hu": "{n} témakörben szerepel", "en": "Found in {n} topics"},
+    "help.close": {"hu": "Bezárás", "en": "Close"},
     "main.sidebar.placeholder": {
         "hu": "Válassz egy projektet a bal oldali listából.",
         "en": "Select a project from the list on the left.",

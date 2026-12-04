@@ -307,6 +307,14 @@ class MainWindow(QMainWindow):
         # --- Súgó menü
         self.help_menu = self.menuBar().addMenu(tr("main.menu.help"))
 
+        self.help_topics_action = QAction(
+            QIcon.fromTheme("help-contents"), tr("main.action.help_topics"), self
+        )
+        self.help_topics_action.setShortcut("Shift+F1")
+        self.help_topics_action.triggered.connect(self.open_help)
+        self.help_menu.addAction(self.help_topics_action)
+        self.help_menu.addSeparator()
+
         self.about_action = QAction(
             QIcon.fromTheme("help-about"), tr("main.action.about"), self
         )
@@ -459,6 +467,11 @@ class MainWindow(QMainWindow):
     def _on_log_dialog_destroyed(self) -> None:
         self._log_dialog = None
 
+    def open_help(self, key: str | None = None) -> None:
+        from .help_topics import show_help
+
+        show_help(self, key)
+
     def open_about(self) -> None:
         dialog = AboutDialog(self)
         dialog.exec()
@@ -518,6 +531,7 @@ class MainWindow(QMainWindow):
         self.log_action.setText(tr("main.action.open_log"))
         self.kuka_menu_action.setText(tr("main.menu.tools.kuka"))
         self.about_action.setText(tr("main.action.about"))
+        self.help_topics_action.setText(tr("main.action.help_topics"))
 
         self.toolbar.setWindowTitle(tr("main.toolbar.name"))
         self.act_new_project_toolbar.setText(tr("main.action.new_project_toolbar"))
