@@ -235,13 +235,30 @@ def commit_message(lines: list[str], host: str, stamp: str) -> str:
     return f"{title_for(lines)} – {host}\n\n{body}\n\nGép: {host} · {stamp}\n".replace("\n\n\n", "\n\n")
 
 
+def host_of(message: str) -> str:
+    """A commitüzenetből a gép neve („Gép: X · …”, vagy a régi „… – X – 2026-…” formából)."""
+    found = re.search(r"^Gép: (.+?) ·", message, re.MULTILINE) or \
+        re.search(r"– ([^–\n]+?) – \d{4}-\d{2}-\d{2}", message) or \
+        re.search(r"^Összefésülés.* – ([^–\n]+)$", message, re.MULTILINE)
+    return found.group(1).strip() if found else ""
+
+
+def last_upload(repo: Path, ref: str) -> tuple[str, str]:
+    """(gép, idő) – ki és mikor töltötte fel a ref (pl. origin/main) legutóbbi commitját."""
+    out = _git(repo, "log", "-1", "--format=%B%x1f%cd", "--date=format:%Y-%m-%d %H:%M:%S", ref)
+    if out.returncode != 0 or "\x1f" not in out.stdout:
+        return "", ""
+    message, when = out.stdout.rsplit("\x1f", 1)
+    return host_of(message), when.strip()
+
+
 def hosts_between(repo: Path, old: str | None, new: str) -> list[str]:
     """A beérkezett commitok gépei (a „Gép: …” sorból, vagy a régi „… – gép – idő” címből)."""
     rng = f"{old}..{new}" if old else new
     out = _git(repo, "log", "--format=%B%x1e", rng).stdout
     hosts = []
     for message in out.split("\x1e"):
-        found = re.search(r"^Gép: (.+?) ·", message, re.MULTILINE) or re.search(r"– ([^–\n]+?) – \d{4}-\d{2}-\d{2}", message)
-        if found and found.group(1).strip() not in hosts:
-            hosts.append(found.group(1).strip())
+        host = host_of(message) if not message.strip().startswith("Összefésülés") else ""
+        if host and host not in hosts:
+            hosts.append(host)
     return hosts
