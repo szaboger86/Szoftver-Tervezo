@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QStackedWidget,
+    QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -572,17 +573,30 @@ class SettingsDialog(QDialog):
 
     # ---------- Szinkronizálás lap ----------
     def _build_sync_page(self) -> QWidget:
-        """Adatok szinkronizálása a GitHubbal: leírás, a privát adat-repó címe (kapcsolat-
-        ellenőrzéssel), automatikus szinkron. A mentés (Rendben) köti be / módosítja."""
+        """Adatok szinkronizálása a GitHubbal – három fül:
+        Fiók (a privát adat-tároló, leírás, SSH-kulcsok), Általános (automatikus szinkron,
+        időzítések), Fejlesztői (részletes napló, értesítések). Az OK köti be / menti."""
         from tervezo.core import data_sync
 
         c = self._sync
         page = QWidget()
-        layout = QVBoxLayout(page)
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.sync_tabs = QTabWidget()
+        outer.addWidget(self.sync_tabs)
+
+        # ---------- Fiók: hova szinkronizál, hogyan kell beállítani
+        account = QWidget()
+        layout = QVBoxLayout(account)
         intro = QLabel(tr("settings.sync.intro"))
         intro.setWordWrap(True)
         intro.setTextFormat(Qt.TextFormat.RichText)
         layout.addWidget(intro)
+        repos = QLabel(tr("settings.sync.repos_note"))
+        repos.setWordWrap(True)
+        repos.setTextFormat(Qt.TextFormat.RichText)
+        repos.setObjectName("SettingsHint")
+        layout.addWidget(repos)
 
         links = QHBoxLayout()
         new_repo = QPushButton(tr("settings.sync.create_repo"))
@@ -612,10 +626,22 @@ class SettingsDialog(QDialog):
         self.sync_check_label = QLabel()
         self.sync_check_label.setWordWrap(True)
         form.addRow("", self.sync_check_label)
+        layout.addLayout(form)
+        state = QLabel(tr("settings.sync.state", state=c.indicator.text()) if c.configured()
+                       else tr("settings.sync.not_set"))
+        state.setWordWrap(True)
+        layout.addWidget(state)
+        layout.addStretch()
+        self.sync_tabs.addTab(account, tr("settings.sync.tab.account"))
+
+        # ---------- Általános: automatikus szinkron és időzítések
+        general = QWidget()
+        glayout = QVBoxLayout(general)
+        gform = QFormLayout()
         self.sync_auto_checkbox = QCheckBox(tr("sync.dialog.auto"))
         self.sync_auto_checkbox.setToolTip(tr("sync.dialog.auto_tip"))
         self.sync_auto_checkbox.setChecked(c.auto_enabled())
-        form.addRow("", self.sync_auto_checkbox)
+        gform.addRow(self.sync_auto_checkbox)
         # Feltöltés ennyi nyugalom után (a módosítás óta változatlan) – kipróbálható, melyik jobb
         self.sync_idle_combo = QComboBox()
         for seconds in c.idle_choices:
@@ -623,9 +649,7 @@ class SettingsDialog(QDialog):
             self.sync_idle_combo.addItem(label, seconds)
         self.sync_idle_combo.setCurrentIndex(max(0, self.sync_idle_combo.findData(c.idle_seconds())))
         self.sync_idle_combo.setToolTip(tr("settings.sync.idle_tip"))
-        self.sync_idle_combo.setEnabled(self.sync_auto_checkbox.isChecked())
-        self.sync_auto_checkbox.toggled.connect(self.sync_idle_combo.setEnabled)
-        form.addRow(tr("settings.sync.idle"), self.sync_idle_combo)
+        gform.addRow(tr("settings.sync.idle"), self.sync_idle_combo)
         # A másik gép változásai: ilyen gyakran néz rá (könnyű lekérdezés, ha nincs új, nem tölt le)
         self.sync_download_combo = QComboBox()
         for seconds in c.download_choices:
@@ -634,31 +658,41 @@ class SettingsDialog(QDialog):
             self.sync_download_combo.addItem(label, seconds)
         self.sync_download_combo.setCurrentIndex(max(0, self.sync_download_combo.findData(c.download_seconds())))
         self.sync_download_combo.setToolTip(tr("settings.sync.download_tip"))
-        self.sync_download_combo.setEnabled(self.sync_auto_checkbox.isChecked())
-        self.sync_auto_checkbox.toggled.connect(self.sync_download_combo.setEnabled)
-        form.addRow(tr("settings.sync.download"), self.sync_download_combo)
+        gform.addRow(tr("settings.sync.download"), self.sync_download_combo)
+        for combo in (self.sync_idle_combo, self.sync_download_combo):
+            combo.setEnabled(self.sync_auto_checkbox.isChecked())
+            self.sync_auto_checkbox.toggled.connect(combo.setEnabled)
+        glayout.addLayout(gform)
         where = QLabel(tr("settings.sync.where", folder=str(c.repo), branch=c.branch))
         where.setWordWrap(True)
         where.setObjectName("SettingsHint")
-        form.addRow("", where)
-        layout.addLayout(form)
-        state = QLabel(tr("settings.sync.state", state=c.indicator.text()) if c.configured()
-                       else tr("settings.sync.not_set"))
-        layout.addWidget(state)
+        glayout.addWidget(where)
+        glayout.addStretch()
+        self.sync_tabs.addTab(general, tr("settings.sync.tab.general"))
 
-        # Fejlesztői (hibakereséshez): részletes napló, értesítés minden szinkronnál
-        dev_title = QLabel(f"<b>{tr('settings.sync.dev_title')}</b>")
-        layout.addSpacing(8)
-        layout.addWidget(dev_title)
+        # ---------- Fejlesztői: hibakereséshez
+        dev = QWidget()
+        dlayout = QVBoxLayout(dev)
+        dev_hint = QLabel(tr("settings.sync.dev_title"))
+        dev_hint.setObjectName("SettingsHint")
+        dlayout.addWidget(dev_hint)
         self.sync_verbose_checkbox = QCheckBox(tr("settings.sync.verbose"))
         self.sync_verbose_checkbox.setToolTip(tr("settings.sync.verbose_tip"))
         self.sync_verbose_checkbox.setChecked(c.flag("verbose"))
         self.sync_toast_checkbox = QCheckBox(tr("settings.sync.toast_all"))
         self.sync_toast_checkbox.setToolTip(tr("settings.sync.toast_tip"))
         self.sync_toast_checkbox.setChecked(c.flag("toast"))
-        layout.addWidget(self.sync_verbose_checkbox)
-        layout.addWidget(self.sync_toast_checkbox)
-        layout.addStretch()
+        dlayout.addWidget(self.sync_verbose_checkbox)
+        dlayout.addWidget(self.sync_toast_checkbox)
+        log_hint = QLabel(tr("settings.sync.log_hint"))
+        log_hint.setWordWrap(True)
+        log_hint.setObjectName("SettingsHint")
+        dlayout.addWidget(log_hint)
+        dlayout.addStretch()
+        self.sync_tabs.addTab(dev, tr("settings.sync.tab.dev"))
+
+        # Még nincs bekötve: a Fiók fülön nyílik; egyébként az Általános a napi használathoz
+        self.sync_tabs.setCurrentIndex(1 if c.configured() else 0)
         self._data_sync = data_sync
         return page
 
@@ -702,6 +736,7 @@ class SettingsDialog(QDialog):
             QMessageBox.critical(self, tr("settings.category.sync"), message)
             if self._sync_item is not None:
                 self.category_tree.setCurrentItem(self._sync_item)
+            self.sync_tabs.setCurrentIndex(0)
         return ok
 
     # ---------- Projektek lap ----------
