@@ -741,16 +741,21 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "hu": "Összes elem: {count}",
         "en": "Total items: {count}",
     },
-    "kuka.menu.empty": {"hu": "Ürítés", "en": "Empty trash"},
+    "kuka.menu.empty": {"hu": "Kuka ürítése", "en": "Empty trash"},
+    "kuka.menu.empty_tip": {
+        "hu": "Mindhárom lap (projektek, profilok, feladatok) végleges törlése",
+        "en": "Permanently delete all three tabs (projects, profiles, tasks)",
+    },
+    "kuka.toolbar": {"hu": "Kuka eszköztár", "en": "Trash toolbar"},
     "kuka.empty_confirm_title": {"hu": "Kuka ürítése", "en": "Empty trash"},
     "kuka.empty_confirm_text": {
         "hu": "Biztosan véglegesen törlöd az ÖSSZES kukában lévő elemet (projektek, profilok, feladatok)? Ez nem vonható vissza.",
         "en": "Permanently delete ALL items in the trash (projects, profiles, tasks)? This cannot be undone.",
     },
-    "kuka.empty_tab_btn": {"hu": "Lap ürítése", "en": "Empty this tab"},
+    "kuka.empty_tab_btn": {"hu": "Lap ürítése", "en": "Empty tab"},
     "kuka.empty_tab_tip": {
-        "hu": "A lapon lévő összes elem végleges törlése (a többi lapot nem érinti)",
-        "en": "Permanently delete every item on this tab (other tabs are not affected)",
+        "hu": "Az aktuális lapon lévő összes elem végleges törlése (a többi lapot nem érinti)",
+        "en": "Permanently delete every item on the current tab (other tabs are not affected)",
     },
     "kuka.empty_tab_confirm_title": {"hu": "Kuka – {what} ürítése", "en": "Trash – empty {what}"},
     "kuka.empty_tab_confirm_text": {
