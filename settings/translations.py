@@ -262,8 +262,8 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "nothing is downloaded if there is nothing new).",
     },
     "settings.sync.dev_title": {
-        "hu": "Fejlesztői beállítások (hibakereséshez)",
-        "en": "Developer settings (for debugging)",
+        "hu": "Hibakereséshez és a szinkron méréséhez – napi használathoz nem kellenek.",
+        "en": "For debugging and measuring sync – not needed for everyday use.",
     },
     "settings.sync.verbose": {
         "hu": "Részletes napló: minden szinkron (az automatikus is) másodpercre pontosan",
@@ -297,6 +297,23 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "{kind}: skipped – unsaved edits in the open project",
     },
     "sync.toast.run": {"hu": "{text} ({kind})", "en": "{text} ({kind})"},
+    "settings.sync.tab.account": {"hu": "Fiók", "en": "Account"},
+    "settings.sync.tab.general": {"hu": "Általános", "en": "General"},
+    "settings.sync.tab.dev": {"hu": "Fejlesztői", "en": "Developer"},
+    "settings.sync.repos_note": {
+        "hu": "<b>Két külön tároló van a GitHubon:</b> a <i>Szoftver-Tervezo</i> a program "
+        "<b>kódja</b> (nyilvános), a <i>szoftvertervezo-adat</i> a <b>te adataid</b> (privát – csak "
+        "te látod: github.com/&lt;felhasználó&gt;/szoftvertervezo-adat, bejelentkezve). Ide az "
+        "adat-tároló címe kell.",
+        "en": "<b>There are two separate repositories on GitHub:</b> <i>Szoftver-Tervezo</i> is the "
+        "program's <b>code</b> (public), <i>szoftvertervezo-adat</i> holds <b>your data</b> (private – "
+        "only you can see it). The data repository's address goes here.",
+    },
+    "settings.sync.log_hint": {
+        "hu": "Minden szinkronkör a naplófájlba is bekerül: Eszközök → Napló → Szinkron napló "
+        "(logs/sync.log).",
+        "en": "Every sync run is also written to the log file: Tools → Log → Sync log (logs/sync.log).",
+    },
     "settings.sync.check": {"hu": "Kapcsolat ellenőrzése", "en": "Check connection"},
     "settings.sync.checking": {"hu": "Ellenőrzés…", "en": "Checking…"},
     "settings.sync.ok": {
