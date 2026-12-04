@@ -775,3 +775,28 @@ class Storage:
                 shutil.rmtree(d)
                 purged.append(d.name)
         return purged
+
+    # ---------- Kuka: egy lap végleges ürítése ----------
+    # A Kuka ablak lapjainak "Lap ürítése" gombja hívja - a megőrzési időtől
+    # függetlenül, pontosan azt törli, amit a lap mutat (a meta-fájl nélküli
+    # kukamappákat is, amiket a purge_* függvények kihagynak).
+
+    def delete_trashed_project(self, projects_dir: Path, trash_folder_name: str) -> None:
+        target = projects_dir.parent / PROJECT_TRASH_DIR / trash_folder_name
+        if target.is_dir():
+            shutil.rmtree(target)
+
+    def delete_trashed_profile(self, project_dir: Path, trash_folder_name: str) -> None:
+        target = project_dir / PROFILES_DIR / TRASH_DIR / trash_folder_name
+        if target.is_dir():
+            shutil.rmtree(target)
+
+    def delete_trashed_tasks(self, project_dir: Path, profile: str | None = None) -> int:
+        """A kukába dobott (deleted_at-es) feladatok végleges eltávolítása a
+        feladatok.json-ból. Visszaadja a törölt feladatok számát."""
+        tasks = self.read_tasks(project_dir, profile)
+        keep = [t for t in tasks if not t.deleted_at]
+        removed = len(tasks) - len(keep)
+        if removed:
+            self.write_tasks(project_dir, keep, profile)
+        return removed

@@ -727,6 +727,21 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "hu": "Biztosan véglegesen törlöd az ÖSSZES kukában lévő elemet (projektek, profilok, feladatok)? Ez nem vonható vissza.",
         "en": "Permanently delete ALL items in the trash (projects, profiles, tasks)? This cannot be undone.",
     },
+    "kuka.empty_tab_btn": {"hu": "Lap ürítése", "en": "Empty this tab"},
+    "kuka.empty_tab_tip": {
+        "hu": "A lapon lévő összes elem végleges törlése (a többi lapot nem érinti)",
+        "en": "Permanently delete every item on this tab (other tabs are not affected)",
+    },
+    "kuka.empty_tab_confirm_title": {"hu": "Kuka – {what} ürítése", "en": "Trash – empty {what}"},
+    "kuka.empty_tab_confirm_text": {
+        "hu": "Biztosan véglegesen törlöd a kukából mind a(z) {count} elemet ({what})?",
+        "en": "Permanently delete all {count} items ({what}) from the trash?",
+    },
+    "kuka.empty_tab_confirm_info": {
+        "hu": "Ez nem vonható vissza. A többi lap tartalma megmarad.",
+        "en": "This cannot be undone. The other tabs are kept.",
+    },
+    "kuka.empty_tab_confirm_yes": {"hu": "Végleges törlés", "en": "Delete permanently"},
     "main.action.show_kuka": {"hu": "Kuka", "en": "Trash"},
     "main.menu.tools.kuka": {"hu": "Kuka…", "en": "Trash…"},
     # --- Beállítások: Kuka ---

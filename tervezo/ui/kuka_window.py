@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
@@ -91,14 +91,22 @@ class KukaWindow(QMainWindow):
         layout.addWidget(self.tabs)
         self.setCentralWidget(central)
 
+        # Minden lap: lista + alatta "Lap ürítése" gomb (csak az adott lap
+        # tartalmát törli véglegesen, megerősítés után).
         self.projects_list = QListWidget()
-        self.tabs.addTab(self.projects_list, tr("kuka.tab.projects"))
+        self.empty_projects_btn = self._add_tab(
+            self.projects_list, "kuka.tab.projects", self._empty_projects
+        )
 
         self.profiles_list = QListWidget()
-        self.tabs.addTab(self.profiles_list, tr("kuka.tab.profiles"))
+        self.empty_profiles_btn = self._add_tab(
+            self.profiles_list, "kuka.tab.profiles", self._empty_profiles
+        )
 
         self.tasks_list = QListWidget()
-        self.tabs.addTab(self.tasks_list, tr("kuka.tab.tasks"))
+        self.empty_tasks_btn = self._add_tab(
+            self.tasks_list, "kuka.tab.tasks", self._empty_tasks
+        )
 
         self.reload_all()
 
@@ -152,6 +160,102 @@ class KukaWindow(QMainWindow):
     def _update_status_bar(self) -> None:
         total = self._projects_count + self._profiles_count + self._tasks_count
         self._total_label.setText(tr("kuka.status_total", count=str(total)))
+        self._empty_action.setEnabled(total > 0)
+        # Fülfeliratok darabszámmal, a lap ürítése gomb csak ha van mit.
+        for index, (key, count, btn) in enumerate(
+            (
+                ("kuka.tab.projects", self._projects_count, self.empty_projects_btn),
+                ("kuka.tab.profiles", self._profiles_count, self.empty_profiles_btn),
+                ("kuka.tab.tasks", self._tasks_count, self.empty_tasks_btn),
+            )
+        ):
+            label = tr(key)
+            self.tabs.setTabText(index, f"{label} ({count})" if count else label)
+            btn.setEnabled(count > 0)
+
+    # ---------- Lapok ürítése ----------
+    def _add_tab(self, list_widget: QListWidget, title_key: str, on_empty) -> QPushButton:
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.addWidget(list_widget, 1)
+
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        btn = QPushButton(QIcon.fromTheme("edit-delete"), tr("kuka.empty_tab_btn"))
+        btn.setToolTip(tr("kuka.empty_tab_tip"))
+        btn.clicked.connect(on_empty)
+        bottom.addWidget(btn)
+        page_layout.addLayout(bottom)
+
+        self.tabs.addTab(page, tr(title_key))
+        return btn
+
+    def _confirm_empty_tab(self, what_key: str, count: int) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(tr("kuka.empty_tab_confirm_title", what=tr(what_key)))
+        box.setText(tr("kuka.empty_tab_confirm_text", count=str(count), what=tr(what_key).lower()))
+        box.setInformativeText(tr("kuka.empty_tab_confirm_info"))
+        delete_btn = box.addButton(tr("kuka.empty_tab_confirm_yes"), QMessageBox.ButtonRole.DestructiveRole)
+        cancel_btn = box.addButton(tr("common.cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel_btn)
+        box.exec()
+        return box.clickedButton() is delete_btn
+
+    def _run_empty(self, action) -> None:
+        try:
+            action()
+        except OSError as exc:
+            QMessageBox.warning(self, tr("kuka.empty_tab_btn"), str(exc))
+
+    def _empty_projects(self) -> None:
+        entries = self.storage.list_trashed_projects(self.workspace.projects_dir)
+        if not entries or not self._confirm_empty_tab("kuka.tab.projects", len(entries)):
+            return
+
+        def run() -> None:
+            for trash_folder_name, _meta in entries:
+                self.storage.delete_trashed_project(
+                    self.workspace.projects_dir, trash_folder_name
+                )
+
+        self._run_empty(run)
+        self._reload_projects()
+
+    def _empty_profiles(self) -> None:
+        entries = [
+            (project_dir, trash_folder_name)
+            for project_dir in self.storage.list_projects(self.workspace.projects_dir)
+            for trash_folder_name, _meta in self.storage.list_trashed_profiles(project_dir)
+        ]
+        if not entries or not self._confirm_empty_tab("kuka.tab.profiles", len(entries)):
+            return
+
+        def run() -> None:
+            for project_dir, trash_folder_name in entries:
+                self.storage.delete_trashed_profile(project_dir, trash_folder_name)
+
+        self._run_empty(run)
+        self._reload_profiles()
+
+    def _empty_tasks(self) -> None:
+        if not self._tasks_count or not self._confirm_empty_tab(
+            "kuka.tab.tasks", self._tasks_count
+        ):
+            return
+
+        def run() -> None:
+            for project_dir in self.storage.list_projects(self.workspace.projects_dir):
+                project = self.storage.read_project(project_dir)
+                if project.profiles_enabled:
+                    for profile_name in self.storage.list_active_profile_names(project_dir):
+                        self.storage.delete_trashed_tasks(project_dir, profile_name)
+                else:
+                    self.storage.delete_trashed_tasks(project_dir, None)
+
+        self._run_empty(run)
+        self._reload_tasks()
 
     # ---------- Projektek ----------
     def _reload_projects(self) -> None:
