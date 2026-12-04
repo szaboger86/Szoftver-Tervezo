@@ -41,6 +41,7 @@ from settings.settings import load_settings, save_settings
 from settings.translations import tr
 
 from ..core import data_sync
+from ..core.change_summary import title_for
 from ..core.app_logging import SYNC_LOGGER, setup_sync_logging
 
 # logs/sync.log – MINDEN szinkronkör ide kerül (a beállítástól függetlenül);
@@ -50,6 +51,7 @@ _flog = logging.getLogger(SYNC_LOGGER)
 AUTO_KEY = "data_sync_auto"
 LOG_KEY = "data_sync_log"
 LAST_KEY = "data_sync_last_ok"
+LAST_DOWN_KEY = "data_sync_last_download"  # [idő, gép(ek), [sorok]] – a részletek ablakhoz
 URL_KEY = "data_sync_url"
 LOG_LIMIT = 30
 DOWNLOAD_KEY = "data_sync_download_s"  # automatikus szinkronnál ilyen gyakran teljes szinkron (letöltés is)
@@ -129,6 +131,8 @@ class DataSyncController(QObject):
         settings = load_settings()
         self.events: list[list[str]] = [e for e in settings.get(LOG_KEY, []) if isinstance(e, list)]
         self.last_ok: str = settings.get(LAST_KEY, "") or ""
+        last_down = settings.get(LAST_DOWN_KEY)
+        self.last_download: list = last_down if isinstance(last_down, list) and len(last_down) == 3 else []
 
         self.indicator = QToolButton()
         self.indicator.setAutoRaise(True)
@@ -394,16 +398,37 @@ class DataSyncController(QObject):
         line = tr("sync.log.run", kind=kind, text=text, s=seconds)
         if verbose:
             self._log("ok", line)
-        elif result.downloaded or result.uploaded:
-            self._log("ok", text, to_file=False)
-            _flog.info(line)
         else:
             _flog.info(line)  # a naplófájlba minden kör bekerül
+
+        # Mi ment fel / mi jött le – emberi nyelven (change_summary), a naplóba és az eseményekbe
+        source = ", ".join(result.sources) or tr("sync.other_machine")
+        if result.uploaded and result.sent:
+            self._log("ok", tr("sync.log.sent", title=title_for(result.sent)) + "\n"
+                      + "\n".join(f"• {x}" for x in result.sent), to_file=False)
+            for x in result.sent:
+                _flog.info(f"  ↑ {x}")
+        if result.downloaded and result.changes:
+            self._log("ok", tr("sync.log.received", source=source, title=title_for(result.changes)) + "\n"
+                      + "\n".join(f"• {x}" for x in result.changes), to_file=False)
+            for x in result.changes:
+                _flog.info(f"  ↓ ({source}) {x}")
+            self.last_download = [self.last_ok, source, result.changes[:200]]
+            _set_setting(LAST_DOWN_KEY, self.last_download)
+        if (result.downloaded or result.uploaded) and not verbose \
+                and not (result.uploaded and result.sent) and not (result.downloaded and result.changes):
+            self._log("ok", text, to_file=False)  # nincs konkrétabb összefoglaló
         self._set_state("online")
+
+        # Felugró: letöltésnél a gép és a cím; egyébként a szokásos
+        if result.downloaded and result.changes:
+            toast = f"{source}: {title_for(result.changes, 90)}"
+        else:
+            toast = text
         if toast_all:
-            self.window.show_toast(tr("sync.toast.run", kind=kind, text=text))
+            self.window.show_toast(tr("sync.toast.run", kind=kind, text=toast))
         elif manual or result.downloaded:
-            self.window.show_toast(text)
+            self.window.show_toast(toast)
 
     def _ask_conflict(self, conflicts: list[str]) -> bool | None:
         """True: az itteni marad, False: a másik gépé, None: később."""
@@ -484,6 +509,14 @@ class SyncStatusDialog(QDialog):
         self.auto_check.toggled.connect(lambda on: _set_setting(AUTO_KEY, on))
         layout.addWidget(self.auto_check)
 
+        # Legutóbb letöltve: mi jött a másik gépről (emberi nyelven)
+        self.down_title = QLabel()
+        self.down_title.setTextFormat(Qt.TextFormat.RichText)
+        layout.addWidget(self.down_title)
+        self.down_list = QListWidget()
+        self.down_list.setMaximumHeight(110)
+        layout.addWidget(self.down_list)
+
         layout.addWidget(QLabel(f"<b>{tr('sync.dialog.events')}</b>"))
         self.events = QListWidget()
         layout.addWidget(self.events, 1)
@@ -522,6 +555,15 @@ class SyncStatusDialog(QDialog):
         self.message_label.setVisible(show_msg)
         self.sync_button.setEnabled(not c.busy)
         self.url_button.setEnabled(not c.busy)
+        self.down_list.clear()
+        if c.last_download:
+            stamp, source, lines = c.last_download
+            self.down_title.setText(f"<b>{tr('sync.dialog.last_download')}</b> – {source}, {stamp}")
+            for line in lines:
+                self.down_list.addItem(f"• {line}")
+        else:
+            self.down_title.setText(f"<b>{tr('sync.dialog.last_download')}</b> – {tr('sync.dialog.nothing_yet')}")
+        self.down_list.setVisible(bool(c.last_download))
         self.events.clear()
         icons = {"ok": "✔", "info": "ⓘ", "error": "⚠"}
         for stamp, kind, text in c.events:
