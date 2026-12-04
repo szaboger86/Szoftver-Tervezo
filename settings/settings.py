@@ -626,6 +626,11 @@ class SettingsDialog(QDialog):
         self.sync_check_label = QLabel()
         self.sync_check_label.setWordWrap(True)
         form.addRow("", self.sync_check_label)
+        why = QLabel(f"<a href='help:adatszinkron'>{tr('settings.sync.why_prefilled')}</a>")
+        why.setTextFormat(Qt.TextFormat.RichText)
+        why.setToolTip(tr("settings.sync.why_prefilled_tip"))
+        why.linkActivated.connect(self._open_help_link)
+        form.addRow("", why)
         layout.addLayout(form)
         state = QLabel(tr("settings.sync.state", state=c.indicator.text()) if c.configured()
                        else tr("settings.sync.not_set"))
@@ -717,6 +722,11 @@ class SettingsDialog(QDialog):
             self.sync_check_label.setText(f"<span style='color:#27AE60'>✔ {tr('settings.sync.ok')}</span>")
         else:
             self.sync_check_label.setText(f"<span style='color:#DA4453'>✖ {result.message}</span>")
+
+    def _open_help_link(self, link: str) -> None:
+        from tervezo.ui.help_topics import show_help
+
+        show_help(self, link.removeprefix("help:") or None)
 
     def _apply_sync(self) -> bool:
         """Rendben: automatikus szinkron mentése; ha a cím változott, bekötés / átállítás.
