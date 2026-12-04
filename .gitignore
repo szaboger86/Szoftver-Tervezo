@@ -50,3 +50,6 @@ logs/
 *.zip
 *.tar.gz
 *.7zip
+# Sablon feladatok – a fejlesztői (dev) csatorna szerkeszthető példánya
+# (a programmal szállított kiinduló lista: tervezo/core/sablon_feladatok.json)
+/sablon_feladatok.json
