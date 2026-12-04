@@ -502,7 +502,17 @@ class SyncStatusDialog(QDialog):
         super().__init__(parent)
         self.c = controller
         self.setWindowTitle(tr("sync.dialog.title"))
-        self.resize(620, 480)
+        # Akkora, hogy az eseménylista is kényelmesen elférjen (a felhasználó
+        # kézzel ennyire húzta szét); kis képernyőn a rendelkezésre álló
+        # terület 90%-a a felső határ.
+        width, height = 780, 640
+        screen = parent.screen() if parent is not None else None
+        if screen is not None:
+            avail = screen.availableGeometry()
+            width = min(width, int(avail.width() * 0.9))
+            height = min(height, int(avail.height() * 0.9))
+        self.resize(width, height)
+        self.setMinimumSize(560, 460)
         layout = QVBoxLayout(self)
 
         form = QFormLayout()
@@ -538,10 +548,16 @@ class SyncStatusDialog(QDialog):
         layout.addWidget(self.down_title)
         self.down_list = QListWidget()
         self.down_list.setMaximumHeight(110)
+        self.down_list.setWordWrap(True)
+        self.down_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         layout.addWidget(self.down_list)
 
         layout.addWidget(QLabel(f"<b>{tr('sync.dialog.events')}</b>"))
         self.events = QListWidget()
+        # Hosszú sorok tördelése vízszintes görgetés helyett
+        self.events.setWordWrap(True)
+        self.events.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.events.setMinimumHeight(140)
         layout.addWidget(self.events, 1)
 
         buttons = QHBoxLayout()
