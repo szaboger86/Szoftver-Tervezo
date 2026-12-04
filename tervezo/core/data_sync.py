@@ -40,9 +40,12 @@ class SyncResult:
     uploaded: bool = False  # ment fel valami
     downloaded: bool = False  # jött le valami (a felületnek újra kell olvasnia az adatokat)
     conflicts: list[str] = field(default_factory=list)  # ütköző fájlok (beolvasztás félbe)
+    changes: list[str] = field(default_factory=list)  # mi jött le, emberi nyelven (change_summary)
+    sources: list[str] = field(default_factory=list)  # melyik gép(ek)ről jött
+    sent: list[str] = field(default_factory=list)  # mi ment fel (a helyi mentés összefoglalója)
 
 
-def _git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+def _git(repo: Path, *args: str, timeout: int = 120, input_text: str | None = None) -> subprocess.CompletedProcess:
     env = os.environ.copy()
     # Ne várjon jelszóra / igen-nemre a háttérben (lefagyna) – inkább hibával álljon meg.
     # Új gépen a GitHub gépkulcsát első alkalommal elfogadja és megjegyzi (accept-new).
@@ -60,6 +63,7 @@ def _git(repo: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProc
         timeout=timeout,
         env=env,
         check=False,
+        input=input_text,
     )
 
 
@@ -170,18 +174,29 @@ def setup(repo: Path, url: str, branch: str, code_dir: Path | None = None) -> Sy
     return SyncResult(True)
 
 
-def _commit_local(repo: Path, label: str) -> tuple[bool, str]:
-    """A helyi változások commitja; (siker, hibaüzenet)."""
+def _commit_local(repo: Path, label: str = "") -> tuple[bool, str, list[str]]:
+    """A helyi változások commitja, emberi nyelvű üzenettel (change_summary):
+    „Teszt: új feladat „X” (+1 további) – gép”, alatta a pontokba szedett változások.
+    (siker, hibaüzenet, a változások sorai)."""
+    from .change_summary import commit_message, summarize
+
     proc = _git(repo, "add", "-A")
     if proc.returncode != 0:
-        return False, _out(proc)
+        return False, _out(proc), []
     if not _git(repo, "status", "--porcelain").stdout.strip():
-        return True, ""
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")  # helyi idő kell, nem UTC
-    proc = _git(repo, "commit", "-m", f"{label} – {socket.gethostname()} – {stamp}")
+        return True, "", []
+    head = "HEAD" if _has_commits(repo) else None
+    try:
+        lines = summarize(repo, head, None)
+    except Exception:  # noqa: BLE001 – az összefoglaló hibája ne akassza meg a mentést
+        lines = []
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")  # helyi idő kell, nem UTC
+    message = commit_message(lines, socket.gethostname(), stamp) if lines else \
+        f"{label or 'Adatok mentése'} – {socket.gethostname()} – {stamp}"
+    proc = _git(repo, "commit", "-F", "-", input_text=message)
     if proc.returncode != 0:
-        return False, _out(proc)
-    return True, ""
+        return False, _out(proc), []
+    return True, "", lines
 
 
 def _is_json(text: str | None) -> bool:
@@ -224,9 +239,10 @@ def sync(repo: Path, branch: str) -> SyncResult:
         if _merging(repo):
             # Ütközés nélkül félbemaradt beolvasztás (pl. a program közben bezárult): elölről
             _git(repo, "merge", "--abort")
-        ok, err = _commit_local(repo, "Adatok mentése")
+        ok, err, sent = _commit_local(repo, "Adatok mentése")
         if not ok:
             return SyncResult(False, err)
+        before = _head(repo)
 
         fetch = _git(repo, "fetch", "--prune", REMOTE)
         if fetch.returncode != 0:
@@ -239,7 +255,9 @@ def sync(repo: Path, branch: str) -> SyncResult:
                 proc = _git(repo, "checkout", "-B", branch, _remote_ref(branch))
                 if proc.returncode != 0:
                     return SyncResult(False, _out(proc))
-                return SyncResult(True, downloaded=True)
+                result = SyncResult(True, downloaded=True)
+                _describe_download(repo, None, result)
+                return result
             incoming = _git(repo, "rev-list", "--count", f"HEAD..{_remote_ref(branch)}").stdout.strip()
             if incoming and incoming != "0":
                 result = _merge(repo, branch)
@@ -254,13 +272,42 @@ def sync(repo: Path, branch: str) -> SyncResult:
             if ahead and ahead != "0":
                 push = _git(repo, "push", "-u", REMOTE, f"HEAD:refs/heads/{branch}")
                 if push.returncode != 0:
-                    return SyncResult(False, explain(_out(push)), downloaded=downloaded)
+                    failed = SyncResult(False, explain(_out(push)), downloaded=downloaded)
+                    if downloaded:
+                        _describe_download(repo, before, failed)
+                    return failed
                 uploaded = True
     except FileNotFoundError:
         return SyncResult(False, "A git nincs telepítve.")
     except (OSError, subprocess.TimeoutExpired) as exc:
         return SyncResult(False, str(exc))
-    return SyncResult(True, uploaded=uploaded, downloaded=downloaded)
+    result = SyncResult(True, uploaded=uploaded, downloaded=downloaded, sent=sent)
+    if downloaded:
+        _describe_download(repo, before, result)
+    return result
+
+
+def _head(repo: Path) -> str | None:
+    proc = _git(repo, "rev-parse", "-q", "--verify", "HEAD")
+    return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def _describe_download(repo: Path, before: str | None, result: SyncResult) -> None:
+    """Mi jött le (before → HEAD), emberi nyelven, és melyik gépről – a felületnek / naplónak."""
+    from .change_summary import hosts_between, summarize
+
+    after = _head(repo)
+    if after is None:
+        return
+    try:
+        if before is None:
+            projects = _git(repo, "ls-tree", "--name-only", "HEAD", "projects/").stdout.split()
+            result.changes = [f"első letöltés: {len(projects)} projekt"]
+        else:
+            result.changes = summarize(repo, before, after)
+        result.sources = hosts_between(repo, before, after)
+    except Exception:  # noqa: BLE001 – az összefoglaló hibája ne rontsa el a szinkront
+        result.changes = []
 
 
 def _merge(repo: Path, branch: str) -> SyncResult:
@@ -295,6 +342,7 @@ def resolve(repo: Path, branch: str, keep_local: bool) -> SyncResult:
     """Ütközés feloldása: minden ütköző fájlnál az itteni (keep_local) vagy a másik gép
     változata marad; utána a szinkron folytatódik (commit + feltöltés)."""
     side = "--ours" if keep_local else "--theirs"
+    before = _head(repo)  # a helyi mentés (a beolvasztás előtti állapot)
     try:
         for name in in_conflict(repo):
             proc = _git(repo, "checkout", side, "--", name)
@@ -312,6 +360,7 @@ def resolve(repo: Path, branch: str, keep_local: bool) -> SyncResult:
         return SyncResult(False, str(exc))
     result = sync(repo, branch)
     result.downloaded = True
+    _describe_download(repo, before, result)
     return result
 
 
@@ -378,7 +427,7 @@ def upload_only(repo: Path, branch: str) -> SyncResult:
     try:
         if in_conflict(repo):
             return SyncResult(False, "Félbemaradt ütközés – a következő szinkronnál kell dönteni.")
-        ok, err = _commit_local(repo, "Adatok mentése")
+        ok, err, sent = _commit_local(repo, "Adatok mentése")
         if not ok:
             return SyncResult(False, err)
         if not _has_commits(repo):
@@ -391,7 +440,7 @@ def upload_only(repo: Path, branch: str) -> SyncResult:
             return SyncResult(False, explain(_out(push)))
     except (OSError, subprocess.TimeoutExpired) as exc:
         return SyncResult(False, str(exc))
-    return SyncResult(True, uploaded=True)
+    return SyncResult(True, uploaded=True, sent=sent)
 
 
 def default_url(code_dir: Path | None = None) -> str:

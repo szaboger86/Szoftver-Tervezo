@@ -291,6 +291,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "sync.kind.connect": {"hu": "bekötés után", "en": "after connecting"},
     "sync.kind.auto": {"hu": "automatikus", "en": "automatic"},
     "sync.log.start": {"hu": "{kind}: indul", "en": "{kind}: starting"},
+    "sync.other_machine": {"hu": "a másik gép", "en": "the other computer"},
+    "sync.log.sent": {"hu": "Feltöltve: {title}", "en": "Uploaded: {title}"},
+    "sync.log.received": {"hu": "Letöltve ({source}): {title}", "en": "Downloaded ({source}): {title}"},
+    "sync.dialog.last_download": {"hu": "Legutóbb letöltve", "en": "Last downloaded"},
+    "sync.dialog.nothing_yet": {"hu": "még semmi", "en": "nothing yet"},
     "sync.log.run": {"hu": "{kind}: {text} ({s} mp)", "en": "{kind}: {text} ({s} s)"},
     "sync.log.skipped_unsaved": {
         "hu": "{kind}: kihagyva – mentetlen szerkesztés a nyitott projektben",
