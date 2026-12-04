@@ -2,7 +2,7 @@
 Categories=Utility;Development;
 Comment[hu_HU]=Python venv + függőségek telepítése/frissítése ehhez: Szoftver-Tervezo
 Comment=Python venv + függőségek telepítése/frissítése ehhez: Szoftver-Tervezo
-Exec=konsole -e bash -c "'$HOME/Projects-helyi/Szoftver-Tervezo/build_venv.sh'; echo; read -n1 -s -r -p 'Nyomj meg egy billentyűt a bezáráshoz...'"
+Exec=konsole -e bash -c "'$HOME/Projects/Szoftver-Tervezo/build_venv.sh'; echo; read -n1 -s -r -p 'Nyomj meg egy billentyűt a bezáráshoz...'"
 GenericName[hu_HU]=
 GenericName=
 Icon=system-software-install
