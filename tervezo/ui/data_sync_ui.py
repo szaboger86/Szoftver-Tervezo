@@ -333,12 +333,15 @@ class DataSyncController(QObject):
 
     # ------------------------------------------------------------ műveletek
 
-    def _run(self, fn, done, *args) -> bool:
+    def _run(self, fn, done, *args, quiet: bool = False) -> bool:
+        """quiet: csendes háttérművelet (pl. kapcsolat-ellenőrzés) – a jelző nem vált
+        „Szinkronizálás…”-ra, hogy ne tűnjön szinkronnak, ami nem az."""
         if self._runner is not None:
             return False
         self._runner = _Runner()  # szülő nélkül: a szál akkor is biztonságosan jelezhet
         self._runner.finished.connect(lambda result: self._finished(done, result))
-        self._set_state("busy")
+        if not quiet:
+            self._set_state("busy")
         self._runner.start(fn, *args)
         return True
 
@@ -396,7 +399,7 @@ class DataSyncController(QObject):
                 self._set_state("error", result.message)
                 self._log("error", result.message)
 
-        self._run(data_sync.check_online, done, self.repo)
+        self._run(data_sync.check_online, done, self.repo, quiet=True)
 
     def start_sync(self, manual: bool, kind: str | None = None) -> None:
         """Teljes szinkron a háttérben. Kézi indításnál előbb beköt (cím), és a jobb oldali
