@@ -204,6 +204,48 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "sync.state.online": {"hu": "Online", "en": "Online"},
     "sync.state.pending": {"hu": "{n} nincs fent", "en": "{n} not uploaded"},
     "sync.state.offline": {"hu": "Offline", "en": "Offline"},
+    "sync.state.paused": {"hu": "Szünetel", "en": "Paused"},
+    "sync.pause.pause": {"hu": "Szinkron felfüggesztése", "en": "Pause sync"},
+    "sync.pause.resume": {"hu": "Szinkron folytatása", "en": "Resume sync"},
+    "sync.pause.pause_tip": {
+        "hu": "Erre a munkamenetre leállítja a háttérszinkront és az értesítéseket "
+        "(a Beállítások nem változnak; a következő indításkor újra megy)",
+        "en": "Stops background sync and notifications for this session "
+        "(settings are unchanged; it runs again at the next start)",
+    },
+    "sync.pause.resume_tip": {
+        "hu": "A háttérszinkron folytatása – a közben kimaradtat rögtön pótolja",
+        "en": "Resume background sync – catches up right away",
+    },
+    "sync.pause.unavailable_tip": {
+        "hu": "Csak bekapcsolt automatikus szinkronnál (Beállítások → Szinkronizálás)",
+        "en": "Only with automatic sync turned on (Settings → Sync)",
+    },
+    "sync.tip.paused": {
+        "hu": "⏸ Felfüggesztve erre a munkamenetre – folytatás: eszköztár → Szinkron folytatása",
+        "en": "⏸ Paused for this session – resume: toolbar → Resume sync",
+    },
+    "sync.pause.quit_title": {"hu": "Szinkron felfüggesztve", "en": "Sync paused"},
+    "sync.pause.quit_text": {
+        "hu": "A szinkron fel van függesztve, és {n} fel nem töltött változás van.\n"
+        "Feltöltsem kilépés előtt?",
+        "en": "Sync is paused and there are {n} changes not uploaded.\nUpload them before quitting?",
+    },
+    "sync.pause.quit_info": {
+        "hu": "Ha nem, a változások ezen a gépen maradnak, és a következő indításkor mennek fel – "
+        "addig a másik gép nem látja őket.",
+        "en": "If not, the changes stay on this computer and are uploaded at the next start – "
+        "until then the other computer won't see them.",
+    },
+    "sync.pause.quit_upload": {"hu": "Feltöltés", "en": "Upload"},
+    "sync.pause.quit_keep": {"hu": "Nem, maradjon itt", "en": "No, keep them here"},
+    "sync.log.paused": {"hu": "Szinkron felfüggesztve (erre a munkamenetre)",
+                        "en": "Sync paused (for this session)"},
+    "sync.log.resumed": {"hu": "Szinkron folytatva", "en": "Sync resumed"},
+    "sync.log.quit_skipped": {
+        "hu": "Kilépéskor nem töltöttem fel (felfüggesztve) – a következő indításkor felmegy",
+        "en": "Not uploaded on quit (paused) – it will be uploaded at the next start",
+    },
     "sync.state.error": {"hu": "Szinkron-hiba", "en": "Sync error"},
     "sync.state.busy": {"hu": "Szinkronizálás…", "en": "Syncing…"},
     "sync.state.unset": {"hu": "Adatszinkron nincs beállítva", "en": "Data sync not set up"},
@@ -327,6 +369,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "sync.kind.timer": {"hu": "időzített", "en": "scheduled"},
     "sync.kind.start": {"hu": "induláskor", "en": "on start"},
     "sync.kind.connect": {"hu": "bekötés után", "en": "after connecting"},
+    "sync.kind.resume": {"hu": "folytatáskor", "en": "on resume"},
     "sync.kind.auto": {"hu": "automatikus", "en": "automatic"},
     "sync.log.start": {"hu": "{kind}: indul", "en": "{kind}: starting"},
     "sync.other_machine": {"hu": "a másik gép", "en": "the other computer"},
