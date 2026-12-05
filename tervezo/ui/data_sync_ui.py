@@ -448,25 +448,18 @@ class DataSyncController(QObject):
             self.window.show_toast(toast)
 
     def _ask_conflict(self, conflicts: list[str]) -> bool | None:
-        """True: az itteni marad, False: a másik gépé, None: később."""
-        names = "\n".join(f"- {c}" for c in conflicts[:12])
-        if len(conflicts) > 12:
-            names += f"\n- … (+{len(conflicts) - 12})"
-        box = QMessageBox(self.window)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(tr("main.sync.conflict_title"))
-        box.setText(tr("main.sync.conflict_text", names=names))
-        keep_local = box.addButton(tr("main.sync.keep_local"), QMessageBox.ButtonRole.AcceptRole)
-        keep_remote = box.addButton(tr("main.sync.keep_remote"), QMessageBox.ButtonRole.AcceptRole)
-        later = box.addButton(tr("main.sync.later"), QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(later)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is keep_local:
-            return True
-        if clicked is keep_remote:
-            return False
-        return None
+        """True: az itteni marad, False: a másik gépé, None: később. Az ablak emberi nyelven
+        mutatja, mi változott a két oldalon, melyik gépen és mikor."""
+        from ..core.change_summary import ConflictInfo, SideInfo, conflict_info
+        from .conflict_dialog import ConflictDialog
+
+        try:
+            info = conflict_info(self.repo, conflicts)
+        except Exception:  # noqa: BLE001 – a részletek hibája ne akassza meg a döntést
+            _flog.exception("Ütközés-részletek nem olvashatók")
+            info = ConflictInfo(SideInfo(), SideInfo(), list(conflicts), list(conflicts))
+        _flog.info(tr("sync.log.conflict", items="; ".join(info.items)))
+        return ConflictDialog(info, self.host, self.window).exec_choice()
 
     def sync_on_quit(self) -> None:
         """Kilépéskor (automatikus szinkronnál): gyors feltöltés, egyszer. Rövid ideig
