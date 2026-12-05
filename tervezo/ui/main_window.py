@@ -571,6 +571,9 @@ class MainWindow(QMainWindow):
         # Adatszinkron: Online / Offline jelző a bal oldalon (kattintásra részletek, hibák)
         self.data_sync = DataSyncController(self)
         self.status_bar.addWidget(self.data_sync.indicator)
+        # Eszköztár: Szinkron felfüggesztése / folytatása (erre a munkamenetre)
+        self.toolbar.addSeparator()
+        self.toolbar.addAction(self.data_sync.pause_action)
 
     def _show_task_overview_popup(self, event) -> None:
         popup = TaskOverviewPopup(self.storage, self.ws, self)

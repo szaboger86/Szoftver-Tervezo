@@ -21,8 +21,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from config import BASE_DIR, BUILD_CHANNEL
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -38,12 +38,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from config import BASE_DIR, BUILD_CHANNEL
 from settings.settings import load_settings, save_settings
 from settings.translations import tr
 
 from ..core import data_sync
-from ..core.change_summary import last_upload, title_for
 from ..core.app_logging import SYNC_LOGGER, setup_sync_logging
+from ..core.change_summary import last_upload, title_for
 
 # logs/sync.log – MINDEN szinkronkör ide kerül (a beállítástól függetlenül);
 # az Adatszinkron ablak eseménylistája csak a fontosakat mutatja (részletes naplóval mindet)
@@ -83,6 +85,7 @@ def idle_seconds() -> int:
     return value if value in IDLE_CHOICES else DEFAULT_IDLE_S
 
 COLORS = {"online": "#27AE60", "offline": "#7F8C8D", "error": "#DA4453", "busy": "#2980B9", "unset": "#7F8C8D"}
+PAUSED_COLOR = "#E67E22"
 
 
 def auto_enabled() -> bool:
@@ -130,6 +133,12 @@ class DataSyncController(QObject):
         self.message = ""
         self._runner: _Runner | None = None
         self._quit_done = False
+        # Felfüggesztés: csak erre a munkamenetre (a beállításhoz nem nyúl) – nincs
+        # háttérszinkron és értesítés; a kézi „Szinkronizálás most” ilyenkor is megy.
+        self.paused = False
+        self.pause_action = QAction(self)
+        self.pause_action.setCheckable(True)
+        self.pause_action.toggled.connect(self.set_paused)
         settings = load_settings()
         self.events: list[list[str]] = [e for e in settings.get(LOG_KEY, []) if isinstance(e, list)]
         self.last_ok: str = settings.get(LAST_KEY, "") or ""
@@ -169,6 +178,35 @@ class DataSyncController(QObject):
 
     def auto_enabled(self) -> bool:
         return auto_enabled()
+
+    def set_paused(self, on: bool) -> None:
+        """Szinkron felfüggesztése / folytatása erre a munkamenetre."""
+        if on == self.paused:
+            return
+        self.paused = on
+        if self.pause_action.isChecked() != on:
+            self.pause_action.blockSignals(True)
+            self.pause_action.setChecked(on)
+            self.pause_action.blockSignals(False)
+        self._sig = None
+        self._log("info", tr("sync.log.paused" if on else "sync.log.resumed"))
+        self._refresh_indicator()
+        self.state_changed.emit()
+        if not on and self.configured() and auto_enabled():
+            # Folytatáskor rögtön pótolja, ami közben kimaradt
+            QTimer.singleShot(0, lambda: self.start_sync(manual=False, kind="resume"))
+
+    def _refresh_pause_action(self) -> None:
+        usable = self.configured() and auto_enabled()
+        self.pause_action.setEnabled(usable or self.paused)
+        self.pause_action.setText(tr("sync.pause.resume" if self.paused else "sync.pause.pause"))
+        self.pause_action.setIcon(QIcon.fromTheme(
+            "media-playback-start" if self.paused else "media-playback-pause"))
+        if usable or self.paused:
+            tip = tr("sync.pause.resume_tip" if self.paused else "sync.pause.pause_tip")
+        else:
+            tip = tr("sync.pause.unavailable_tip")
+        self.pause_action.setToolTip(tip)
 
     def set_auto(self, on: bool) -> None:
         _set_setting(AUTO_KEY, on)
@@ -261,9 +299,17 @@ class DataSyncController(QObject):
             "unset": tr("sync.state.unset"),
         }
         dot = {"online": "●", "offline": "○", "error": "⚠", "busy": "⟳", "unset": "○"}[self.state]
+        color = COLORS[self.state]
+        if self.paused and self.state in ("online", "offline"):
+            dot, color = "⏸", PAUSED_COLOR
+            texts[self.state] = tr("sync.state.paused") + (
+                f" · {tr('sync.state.pending', n=str(pending))}" if pending else "")
         self.indicator.setText(f"{dot} {texts[self.state]}")
-        self.indicator.setStyleSheet(f"color: {COLORS[self.state]}; padding: 0 6px;")
+        self.indicator.setStyleSheet(f"color: {color}; padding: 0 6px;")
+        self._refresh_pause_action()
         tip = [tr("sync.tip.click")]
+        if self.paused:
+            tip.insert(0, tr("sync.tip.paused"))
         if self.last_ok:
             tip.insert(0, tr("sync.tip.last", time=self.last_ok))
         if self.configured() and not self.busy:
@@ -303,6 +349,8 @@ class DataSyncController(QObject):
     def _periodic(self) -> None:
         """Időzítve (download_seconds): automatikus szinkronnál teljes szinkron (a másik gép
         változásai is lejönnek), különben csak az elérhetőség ellenőrzése."""
+        if self.paused:
+            return  # felfüggesztve: csendben marad (a jelző a helyi állapotot így is mutatja)
         if auto_enabled():
             self.start_sync(manual=False, kind="timer")
         else:
@@ -314,7 +362,7 @@ class DataSyncController(QObject):
         if not self.configured() or self.busy:
             return
         self._refresh_indicator()
-        if not auto_enabled() or self.state == "error":
+        if self.paused or not auto_enabled() or self.state == "error":
             return
         dirty, ahead = data_sync.local_status(self.repo, self.branch)
         if not dirty and not ahead:
@@ -353,6 +401,8 @@ class DataSyncController(QObject):
     def start_sync(self, manual: bool, kind: str | None = None) -> None:
         """Teljes szinkron a háttérben. Kézi indításnál előbb beköt (cím), és a jobb oldali
         nyitott projekt mentetlen módosításairól kérdez."""
+        if self.paused and not manual:
+            return
         if self.busy:
             return
         if not self.configured():
@@ -442,6 +492,8 @@ class DataSyncController(QObject):
             toast = f"{source}: {title_for(result.changes, 90)}"
         else:
             toast = text
+        if self.paused and not manual:
+            return  # felfüggesztve: nincs felugró értesítés
         if toast_all:
             self.window.show_toast(tr("sync.toast.run", kind=kind, text=toast))
         elif manual or result.downloaded:
@@ -466,6 +518,9 @@ class DataSyncController(QObject):
         vár – ha nincs hálózat, a helyi mentés megmarad, a következő indításkor felmegy."""
         if self._quit_done or not auto_enabled() or not self.configured():
             return
+        if self.paused and not self._confirm_quit_upload():
+            self._quit_done = True
+            return
         self._quit_done = True
         self._timer.stop()
         self._local_timer.stop()
@@ -483,6 +538,27 @@ class DataSyncController(QObject):
                 self._log("ok", tr("sync.log.quit_upload"))
         else:
             self._log("error", tr("sync.log.quit_failed", error=result.message.splitlines()[0]))
+
+    def _confirm_quit_upload(self) -> bool:
+        """Felfüggesztve, kilépéskor: ha van fel nem töltött változás, megkérdezi, feltöltse-e.
+        False: nem tölt fel (a változások helyben maradnak, a következő indításkor felmennek)."""
+        dirty, ahead = data_sync.local_status(self.repo, self.branch)
+        pending = dirty + ahead
+        if not pending:
+            return False
+        box = QMessageBox(self.window)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("sync.pause.quit_title"))
+        box.setText(tr("sync.pause.quit_text", n=str(pending)))
+        box.setInformativeText(tr("sync.pause.quit_info"))
+        upload = box.addButton(tr("sync.pause.quit_upload"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(tr("sync.pause.quit_keep"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(upload)
+        box.exec()
+        if box.clickedButton() is upload:
+            return True
+        self._log("info", tr("sync.log.quit_skipped"))
+        return False
 
     # ------------------------------------------------------------ részletek ablak
 
@@ -577,7 +653,8 @@ class SyncStatusDialog(QDialog):
     def _refresh(self) -> None:
         c = self.c
         configured = c.configured()
-        self.state_label.setText(f"<span style='color:{COLORS[c.state]}'>{c.indicator.text()}</span>")
+        color = PAUSED_COLOR if c.paused and c.state in ("online", "offline") else COLORS[c.state]
+        self.state_label.setText(f"<span style='color:{color}'>{c.indicator.text()}</span>")
         self.url_label.setText(data_sync.remote_url(c.repo) if configured else tr("sync.dialog.no_url"))
         self.last_label.setText(c.last_ok or "–")
         who, when = c.last_remote_upload() if configured and not c.busy else ("", "")
