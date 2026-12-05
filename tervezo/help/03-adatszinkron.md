@@ -49,9 +49,32 @@ A cím csak javaslat: az OK előtt bármikor átírhatod.
   van net, felmennek.
 - **⟳ Szinkronizálás…** – éppen dolgozik.
 - **⚠ Szinkron-hiba** – kattints rá a részletekért.
+- **⏸ Szünetel** – a szinkron fel van függesztve (l. lent).
 
 Kattintásra megnyílik az **Adatszinkron** ablak: melyik gép, melyik ág,
 mikor volt az utolsó szinkron, mi jött le legutóbb, és az események listája.
+
+## Szinkron felfüggesztése
+
+Ha egy ideig nem szeretnéd, hogy a program a háttérben szinkronizáljon (például
+hosszabb írás közben, vagy egy próbához), az eszköztár **Szinkron
+felfüggesztése** gombjával szüneteltetheted.
+
+- Csak **erre a munkamenetre** szól: a Beállításokban az *Automatikus
+  szinkron* bekapcsolva marad, és a következő indításkor minden a megszokott
+  módon megy.
+- Felfüggesztve nincs feltöltés módosítás után, nincs időzített letöltés, és
+  nincs felugró értesítés. A jelző ilyenkor **⏸ Szünetel** (és ha van:
+  *„· n nincs fent”*).
+- A **Szinkronizálás most** gomb (az Adatszinkron ablakban) ilyenkor is
+  működik, ha egyszer mégis kell.
+- **Szinkron folytatása**: ugyanazzal a gombbal; a közben kimaradtat rögtön
+  pótolja.
+- **Kilépéskor**, ha felfüggesztve van és van fel nem töltött változás,
+  megkérdezi, feltöltse-e. Ha nem, a változások ezen a gépen maradnak, és a
+  következő indításkor mennek fel – addig a másik gép nem látja őket.
+
+A gomb csak bekapcsolt automatikus szinkronnál használható.
 
 ## Ha mindkét gépen ugyanazt módosítottad (ütközés)
 
