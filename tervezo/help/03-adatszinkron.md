@@ -53,12 +53,31 @@ A cím csak javaslat: az OK előtt bármikor átírhatod.
 Kattintásra megnyílik az **Adatszinkron** ablak: melyik gép, melyik ág,
 mikor volt az utolsó szinkron, mi jött le legutóbb, és az események listája.
 
-## Ha mindkét gépen ugyanazt módosítottad
+## Ha mindkét gépen ugyanazt módosítottad (ütközés)
 
-A program először megpróbálja magától összefésülni a két változatot. Ha ez
-nem megy (ugyanazt a részt módosítottad mindkét helyen), megkérdezi, melyik
-változat maradjon meg – az itteni vagy a másik gépé –, vagy elhalaszthatod a
-döntést későbbre.
+A program először megpróbálja magától összefésülni a két változatot. Ami nem
+ütközik, az mindkét gépről megmarad. Ha ugyanazt a tételt módosítottad
+mindkét helyen (például ugyanannak a projektnek a feladatait), megnyílik az
+**Ütközés** ablak:
+
+- **Ütköző tételek** – emberi nyelven, melyik projekt melyik része ütközik
+  (például *„Build” projekt feladatai*).
+- **Két oszlop: ezen a gépen / a másik gépen** – mindkét oldalon a gép neve,
+  mikor módosították utoljára, és hogy mi változott:
+  - **⚠ Ütköző változások** – a választás ezekre vonatkozik;
+  - **• Magától összefésülődik** – ezek mindenképp megmaradnak.
+- **Részletek (fájlok)** – a pontos fájllista, ha kell.
+
+A gombok:
+
+- **Az itteni marad** / **A másik gépé marad** – az ütköző tételeknél ez a
+  változat marad meg.
+- **Később döntök** (ez az alapértelmezett, így egy véletlen Enter nem dönt) –
+  a helyi adatok változatlanok maradnak, a következő szinkronnál újra
+  megkérdezi.
+
+A nem választott változat sem vész el: a privát adat-tároló történetében
+megmarad.
 
 ## Mit nem szinkronizál?
 

@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -132,10 +133,16 @@ def _base_name(folder: str) -> str:
     return re.sub(r"__\d{14}$", "", folder)
 
 
-def summarize(repo: Path, old: str | None, new: str | None = None) -> list[str]:
-    """Az old → new változások ember nyelvű sorai. new=None: a jelenlegi index (git add után)."""
+def summarize(repo: Path, old: str | None, new: str | None = None, *,
+              only: set[str] | None = None, skip: set[str] | None = None) -> list[str]:
+    """Az old → new változások ember nyelvű sorai. new=None: a jelenlegi index (git add után).
+    only / skip: csak ezek a fájlok / ezek nélkül (ütközésnél: az ütköző és a többi tétel)."""
     index = new is None
     changes = _changed(repo, old, new)
+    if only is not None:
+        changes = [(st, path) for st, path in changes if path in only]
+    if skip:
+        changes = [(st, path) for st, path in changes if path not in skip]
     groups: dict[tuple[str, str], list[tuple[str, str]]] = {}
     other: list[tuple[str, str]] = []
     for status, path in changes:
@@ -262,3 +269,84 @@ def hosts_between(repo: Path, old: str | None, new: str) -> list[str]:
         if host and host not in hosts:
             hosts.append(host)
     return hosts
+
+
+# ---------- Ütközés: mi változott a két oldalon, ki és mikor ----------
+
+@dataclass
+class SideInfo:
+    host: str = ""
+    time: str = ""
+    conflict: list[str] = field(default_factory=list)  # az ütköző tételek változásai
+    other: list[str] = field(default_factory=list)     # ami magától összefésülődik
+
+
+@dataclass
+class ConflictInfo:
+    local: SideInfo
+    remote: SideInfo
+    items: list[str]   # az ütköző tételek emberi neve („„Build” projekt feladatai”)
+    files: list[str]   # a nyers fájllista (Részletek)
+
+
+def _last_change(repo: Path, rng: str) -> tuple[str, str]:
+    """(gép, idő) – a tartomány legutóbbi, nem összefésülő commitja."""
+    out = _git(repo, "log", "-1", "--no-merges", "--format=%B%x1f%cd",
+               "--date=format:%Y-%m-%d %H:%M", rng)
+    if out.returncode != 0 or "\x1f" not in out.stdout:
+        return "", ""
+    message, when = out.stdout.rsplit("\x1f", 1)
+    return host_of(message), when.strip()
+
+
+def _project_name(repo: Path, kind: str, folder: str, revs: tuple[str, ...]) -> str:
+    for rev in revs:
+        meta = _json(_read(repo, rev, f"{kind}/{folder}/project.json"))
+        if isinstance(meta, dict) and meta.get("name"):
+            return str(meta["name"])
+    return _base_name(folder)
+
+
+def conflict_item(repo: Path, path: str, revs: tuple[str, ...] = ("HEAD", "MERGE_HEAD")) -> str:
+    """Egy ütköző fájl emberi neve: projects/X/feladatok.json → „„X” projekt feladatai”."""
+    parts = path.split("/")
+    if len(parts) < 3 or parts[0] not in ("projects", "trash"):
+        if parts[0] == "inbox":
+            return f"bejövő fájl {_q(parts[-1])}"
+        return f"fájl {_q(path)}"
+    pname = _q(_project_name(repo, parts[0], parts[1], revs))
+    rel = parts[2:]
+    name = rel[-1]
+    profile = f" (profil: {rel[1]})" if rel[0] == "profiles" and len(rel) > 2 else ""
+    if parts[0] == "trash":
+        return f"{pname} projekt (kukában)"
+    if name == "feladatok.json":
+        return f"{pname} projekt feladatai{profile}"
+    if name == "project.json":
+        return f"{pname} projekt adatai (név, leírás, állapot…)"
+    if name == "naplo.html":
+        return f"{pname} projekt naplója{profile}"
+    if rel[0] == "docs":
+        return f"{pname}: dokumentum {_q(name)}"
+    if rel[0] == "assets":
+        return f"{pname}: kép {_q(name)}"
+    if rel[0] == "profiles":
+        return f"{pname}: profilok"
+    return f"{pname}: fájl {_q('/'.join(rel))}"
+
+
+def conflict_info(repo: Path, files: list[str]) -> ConflictInfo:
+    """Félbemaradt beolvasztásnál (HEAD = ez a gép, MERGE_HEAD = a másik gép): mindkét oldal
+    változásai a közös kiindulóponthoz képest, emberi nyelven, külön az ütköző tételekre."""
+    base = _git(repo, "merge-base", "HEAD", "MERGE_HEAD").stdout.strip() or None
+    conflicted = set(files)
+    sides = []
+    for rev in ("HEAD", "MERGE_HEAD"):
+        host, when = _last_change(repo, f"{base}..{rev}" if base else rev)
+        sides.append(SideInfo(
+            host=host, time=when,
+            conflict=summarize(repo, base, rev, only=conflicted),
+            other=summarize(repo, base, rev, skip=conflicted),
+        ))
+    items = list(dict.fromkeys(conflict_item(repo, f) for f in files))
+    return ConflictInfo(local=sides[0], remote=sides[1], items=items, files=list(files))
