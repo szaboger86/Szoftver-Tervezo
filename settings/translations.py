@@ -249,6 +249,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "sync.state.error": {"hu": "Szinkron-hiba", "en": "Sync error"},
     "sync.state.busy": {"hu": "Szinkronizálás…", "en": "Syncing…"},
     "sync.state.unset": {"hu": "Adatszinkron nincs beállítva", "en": "Data sync not set up"},
+    "sync.notify.title": {"hu": "Szinkronizálás", "en": "Synchronization"},
+    "sync.notify.nothing": {
+        "hu": "Nincs feltöltendő változás.",
+        "en": "Nothing to upload.",
+    },
     "sync.state.uploading_quit": {
         "hu": "Adatok feltöltése kilépés előtt…",
         "en": "Uploading data before quitting…",
