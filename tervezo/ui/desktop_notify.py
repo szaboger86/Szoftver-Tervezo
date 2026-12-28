@@ -11,10 +11,18 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
+from pathlib import Path
 
 _log = logging.getLogger(__name__)
 
 APP_NAME = "Szoftver-Tervező"
+
+_APP_ICON = Path(__file__).resolve().parents[2] / "assets" / "icons" / "app_icon.png"
+
+
+def _default_icon() -> str:
+    """Az alkalmazás saját ikonja (fájlútvonal); ha nincs, egy Breeze témában is meglévő név."""
+    return str(_APP_ICON) if _APP_ICON.is_file() else "state-sync"
 
 
 def notify(
@@ -22,7 +30,7 @@ def notify(
     body: str = "",
     *,
     replace_id: int = 0,
-    icon: str = "emblem-synchronizing",
+    icon: str | None = None,
     timeout_ms: int = 5000,
 ) -> int:
     """Értesítést küld; visszaadja az azonosítóját (replace_id-vel felülírható), 0 hiba esetén."""
@@ -30,7 +38,7 @@ def notify(
     if exe is None:
         _log.info("notify-send nincs telepítve, rendszer-értesítés kihagyva")
         return 0
-    cmd = [exe, "-a", APP_NAME, "-i", icon, "-t", str(int(timeout_ms)), "-p"]
+    cmd = [exe, "-a", APP_NAME, "-i", icon or _default_icon(), "-t", str(int(timeout_ms)), "-p"]
     if replace_id:
         cmd += ["-r", str(int(replace_id))]
     cmd += [title, body]
