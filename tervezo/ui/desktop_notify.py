@@ -25,6 +25,16 @@ def _default_icon() -> str:
     return str(_APP_ICON) if _APP_ICON.is_file() else "state-sync"
 
 
+def _desktop_id() -> str:
+    """A .desktop fájl azonosítója (main.py: setDesktopFileName) - tervezo / tervezo-preview."""
+    try:
+        from PySide6.QtGui import QGuiApplication
+
+        return QGuiApplication.desktopFileName() or ""
+    except ImportError:
+        return ""
+
+
 def notify(
     title: str,
     body: str = "",
@@ -39,6 +49,11 @@ def notify(
         _log.info("notify-send nincs telepítve, rendszer-értesítés kihagyva")
         return 0
     cmd = [exe, "-a", APP_NAME, "-i", icon or _default_icon(), "-t", str(int(timeout_ms)), "-p"]
+    # A desktop-entry hint miatt a Plasma az értesítés fejlécében is az app ikonját
+    # (és a .desktop szerinti nevét) mutatja, nem csak a törzsben.
+    desktop_id = _desktop_id()
+    if desktop_id:
+        cmd += ["-h", f"string:desktop-entry:{desktop_id}"]
     if replace_id:
         cmd += ["-r", str(int(replace_id))]
     cmd += [title, body]
