@@ -46,6 +46,7 @@ from settings.translations import tr
 from ..core import data_sync
 from ..core.app_logging import SYNC_LOGGER, setup_sync_logging
 from ..core.change_summary import last_upload, title_for
+from .desktop_notify import notify
 
 # logs/sync.log – MINDEN szinkronkör ide kerül (a beállítástól függetlenül);
 # az Adatszinkron ablak eseménylistája csak a fontosakat mutatja (részletes naplóval mindet)
@@ -529,6 +530,12 @@ class DataSyncController(QObject):
         self._local_timer.stop()
         self.window.statusBar().showMessage(tr("sync.state.uploading_quit"))
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        # Tálcaikonból kilépve az ablak rejtett, az állapotsor nem látszik: ilyenkor
+        # rendszer-értesítés (KDE) mutatja a szinkronizálást.
+        hidden = not self.window.isVisible()
+        note_id = 0
+        if hidden:
+            note_id = notify(tr("sync.notify.title"), tr("sync.state.uploading_quit"), timeout_ms=0)
         QApplication.processEvents()
         try:
             result = data_sync.upload_only(self.repo, self.branch)
@@ -539,8 +546,23 @@ class DataSyncController(QObject):
                 self.last_ok = datetime.now().strftime(STAMP)
                 _set_setting(LAST_KEY, self.last_ok)
                 self._log("ok", tr("sync.log.quit_upload"))
+            if hidden:
+                notify(
+                    tr("sync.notify.title"),
+                    tr("sync.log.quit_upload") if result.uploaded else tr("sync.notify.nothing"),
+                    replace_id=note_id,
+                )
         else:
-            self._log("error", tr("sync.log.quit_failed", error=result.message.splitlines()[0]))
+            error = result.message.splitlines()[0]
+            self._log("error", tr("sync.log.quit_failed", error=error))
+            if hidden:
+                notify(
+                    tr("sync.notify.title"),
+                    tr("sync.log.quit_failed", error=error),
+                    replace_id=note_id,
+                    icon="dialog-warning",
+                    timeout_ms=10000,
+                )
 
     def _confirm_quit_upload(self) -> bool:
         """Felfüggesztve, kilépéskor: ha van fel nem töltött változás, megkérdezi, feltöltse-e.
