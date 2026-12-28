@@ -7,6 +7,16 @@ from pathlib import Path
 from settings.translations import tr
 
 
+def _split_extra(data: dict, known: set[str]) -> dict:
+    """A betöltött JSON-ból azokat a mezőket adja vissza, amiket ez a verzió nem ismer.
+
+    Ha egy újabb program-verzió (pl. a preview) új mezőt vezetett be, egy régebbi
+    verzió (pl. a telepített stabil) mentéskor ne törölje ki: az ismeretlen mezőket
+    megőrizzük és változatlanul visszaírjuk.
+    """
+    return {k: v for k, v in data.items() if k not in known}
+
+
 class ProjectStatus(Enum):
     NOT_STARTED = "not_started"
     IN_PROGRESS = "in_progress"
@@ -51,9 +61,16 @@ class Milestone:
     date: str  # ÉÉÉÉ.HH.NN
     title: str
     description: str = ""
+    # Ismeretlen (újabb verziótól származó) mezők - változatlanul visszaíródnak
+    extra: dict = field(default_factory=dict, repr=False, compare=False)
 
     def to_dict(self) -> dict:
-        return {"date": self.date, "title": self.title, "description": self.description}
+        return {
+            **self.extra,
+            "date": self.date,
+            "title": self.title,
+            "description": self.description,
+        }
 
     @staticmethod
     def from_dict(data: dict) -> Milestone:
@@ -61,6 +78,7 @@ class Milestone:
             date=data.get("date", ""),
             title=data.get("title", ""),
             description=data.get("description", ""),
+            extra=_split_extra(data, {"date", "title", "description"}),
         )
 
 
@@ -96,9 +114,17 @@ class TaskItem:
     # feladatok.json-ban marad - a Kuka nézetben visszaállítható, amíg a
     # purge_expired_tasks (Storage) el nem távolítja a megőrzési idő után.
     deleted_at: str | None = None
+    # Ismeretlen (újabb verziótól származó) mezők - változatlanul visszaíródnak
+    extra: dict = field(default_factory=dict, repr=False, compare=False)
+
+    _KNOWN = frozenset(
+        {"id", "title", "html", "status", "done", "completed_at", "created_at",
+         "template_id", "deleted_at"}
+    )
 
     def to_dict(self) -> dict:
         return {
+            **self.extra,
             "id": self.id,
             "title": self.title,
             "html": self.html,
@@ -138,6 +164,7 @@ class TaskItem:
             created_at=data.get("created_at"),
             template_id=data.get("template_id"),
             deleted_at=data.get("deleted_at"),
+            extra=_split_extra(data, TaskItem._KNOWN),
         )
 
     @property
@@ -168,9 +195,17 @@ class Project:
     # (feladatok.json, naplo.html) számítanak, ahogy eddig is.
     profiles_enabled: bool = False
     active_profile: str | None = None
+    # Ismeretlen (újabb verziótól származó) mezők - változatlanul visszaíródnak
+    extra: dict = field(default_factory=dict, repr=False, compare=False)
+
+    _KNOWN = frozenset(
+        {"name", "description", "purpose", "photo", "status", "start_date", "end_date",
+         "milestones", "documents", "profiles_enabled", "active_profile"}
+    )
 
     def to_dict(self) -> dict:
         return {
+            **self.extra,
             "name": self.name,
             "description": self.description,
             "purpose": self.purpose,
@@ -199,6 +234,7 @@ class Project:
             documents=data.get("documents", []),
             profiles_enabled=data.get("profiles_enabled", False),
             active_profile=data.get("active_profile"),
+            extra=_split_extra(data, Project._KNOWN),
         )
 
     @property
@@ -254,9 +290,14 @@ class ProfileData:
     start_date: str | None = None
     end_date: str | None = None
     milestones: list[Milestone] = field(default_factory=list)
+    # Ismeretlen (újabb verziótól származó) mezők - változatlanul visszaíródnak
+    extra: dict = field(default_factory=dict, repr=False, compare=False)
+
+    _KNOWN = frozenset({"status", "start_date", "end_date", "milestones"})
 
     def to_dict(self) -> dict:
         return {
+            **self.extra,
             "status": self.status.value,
             "start_date": self.start_date,
             "end_date": self.end_date,
@@ -270,4 +311,5 @@ class ProfileData:
             start_date=data.get("start_date"),
             end_date=data.get("end_date"),
             milestones=[Milestone.from_dict(m) for m in data.get("milestones", [])],
+            extra=_split_extra(data, ProfileData._KNOWN),
         )

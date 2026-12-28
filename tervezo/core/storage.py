@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -262,17 +263,8 @@ class Storage:
         project_dir.rename(target)
 
         project = self.read_project(target)
-        project = Project(
-            path=target,
-            name=new_name,
-            description=project.description,
-            purpose=project.purpose,
-            photo=project.photo,
-            status=project.status,
-            start_date=project.start_date,
-            end_date=project.end_date,
-            milestones=project.milestones,
-        )
+        # replace(): minden más mező (dokumentumok, profilok, ismeretlen mezők) megmarad
+        project = replace(project, path=target, name=new_name)
         self.write_project(project)
         return target
 
