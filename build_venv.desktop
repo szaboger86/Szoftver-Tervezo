@@ -1,18 +1,11 @@
 [Desktop Entry]
-Categories=Utility;Development;
-Comment[hu_HU]=Python venv + függőségek telepítése/frissítése ehhez: Szoftver-Tervezo
-Comment=Python venv + függőségek telepítése/frissítése ehhez: Szoftver-Tervezo
-Exec=konsole -e bash -c "\\"\\$(dirname \\"\\$1\\")/build_venv.sh\\"; echo; read -n1 -s -r -p 'Nyomj meg egy billentyűt a bezáráshoz...'" _ %k
-GenericName[hu_HU]=
-GenericName=
-Icon=system-software-install
-MimeType=
-Name[hu_HU]=Szoftver-Tervezo venv build
-Name=Szoftver-Tervezo venv build
-Path=
-StartupNotify=true
-Terminal=false
-TerminalOptions=
 Type=Application
-X-KDE-SubstituteUID=false
-X-KDE-Username=
+Name=Szoftver-Tervezo venv build
+Name[hu_HU]=Szoftver-Tervezo venv build
+Comment=Python venv + függőségek telepítése/frissítése ehhez: Szoftver-Tervezo
+Comment[hu_HU]=Python venv + függőségek telepítése/frissítése ehhez: Szoftver-Tervezo
+Exec=konsole -e bash -c "\\"\\$(dirname \\"\\$1\\")/build_venv.sh\\"; echo; read -n1 -s -r -p 'Nyomj meg egy billentyűt a bezáráshoz...'" _ %k
+Icon=system-software-install
+Terminal=false
+Categories=Development;
+StartupNotify=true
