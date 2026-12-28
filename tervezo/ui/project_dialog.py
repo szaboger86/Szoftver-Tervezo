@@ -603,6 +603,10 @@ class ProjectDetailsWidget(QWidget):
 
             item = QListWidgetItem()
             item.setSizeHint(row.sizeHint())
+            # 2 soros cím esetén a sor magasabb lesz -> a lista-elem is kövesse
+            row.size_changed.connect(
+                lambda item=item, row=row: item.setSizeHint(row.sizeHint())
+            )
             target_list.addItem(item)
             target_list.setItemWidget(item, row)
 
@@ -628,6 +632,9 @@ class ProjectDetailsWidget(QWidget):
 
             item = QListWidgetItem()
             item.setSizeHint(row.sizeHint())
+            row.size_changed.connect(
+                lambda item=item, row=row: item.setSizeHint(row.sizeHint())
+            )
             self.done_tasks_list.addItem(item)
             self.done_tasks_list.setItemWidget(item, row)
 

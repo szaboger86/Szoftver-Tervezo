@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal, Property, QPropertyAnimation
@@ -12,6 +13,8 @@ from PySide6.QtGui import (
     QPainter,
     QPixmap,
     QTextCharFormat,
+    QTextLayout,
+    QTextOption,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -29,6 +32,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPlainTextEdit,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QTextEdit,
     QToolBar,
@@ -310,6 +314,90 @@ class ToggleSwitch(QAbstractButton):
         painter.end()
 
 
+class ElidedTitleLabel(QLabel):
+    """Feladatcím: legfeljebb 2 sor, a túl hosszú cím vége „…"-ra vágva.
+
+    A teljes cím ilyenkor tooltipben jelenik meg. A label magassága a ténylegesen
+    kirajzolt sorok számához igazodik (1 vagy 2 sor); változáskor
+    ``lines_changed`` jelez, hogy a lista-elem méretét frissíteni lehessen.
+    """
+
+    MAX_LINES = 2
+    lines_changed = Signal()
+
+    def __init__(self, text: str = "", parent: QWidget | None = None):
+        super().__init__(parent)
+        self._full_text = text
+        self._extra_tip = ""
+        self._lines = 1
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        # A szöveg szélessége ne szabja meg a sor minimum-szélességét
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._apply_text(max(self.width(), 200))
+
+    def set_extra_tooltip(self, text: str) -> None:
+        """Kiegészítő tooltip-sor (pl. „Bekerült: …"), a teljes cím alá."""
+        self._extra_tip = text
+        self._apply_text(max(self.width(), 1))
+
+    def _wrap_lines(self, width: int) -> list[tuple[int, int]]:
+        layout = QTextLayout(self._full_text, self.font())
+        option = QTextOption()
+        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        layout.setTextOption(option)
+        lines: list[tuple[int, int]] = []
+        layout.beginLayout()
+        while True:
+            line = layout.createLine()
+            if not line.isValid():
+                break
+            line.setLineWidth(width)
+            lines.append((line.textStart(), line.textLength()))
+        layout.endLayout()
+        return lines
+
+    def _apply_text(self, width: int) -> None:
+        fm = self.fontMetrics()
+        lines = self._wrap_lines(max(width, 1))
+        elided = len(lines) > self.MAX_LINES
+        if elided:
+            first = [
+                self._full_text[a : a + n].strip() for a, n in lines[: self.MAX_LINES - 1]
+            ]
+            rest = self._full_text[lines[self.MAX_LINES - 1][0] :].strip()
+            first.append(fm.elidedText(rest, Qt.TextElideMode.ElideRight, width))
+            shown = "\n".join(first)
+            count = self.MAX_LINES
+        else:
+            shown = "\n".join(self._full_text[a : a + n].strip() for a, n in lines)
+            count = max(len(lines), 1)
+
+        if shown != self.text():
+            self.setText(shown)
+
+        tip_parts = []
+        if elided:
+            tip_parts.append(escape(self._full_text))
+        if elided and self._extra_tip:
+            tip_parts.append(escape(self._extra_tip))
+        # Ha nincs vágás, a label tooltip nélkül marad -> a sor tooltipje érvényes
+        self.setToolTip(
+            "<p style='white-space:pre-wrap'>" + "<br>".join(tip_parts) + "</p>"
+            if elided
+            else ""
+        )
+
+        if count != self._lines or self.minimumHeight() == 0:
+            self._lines = count
+            self.setMinimumHeight(count * fm.lineSpacing() + (14 if count > 1 else 4))
+            self.lines_changed.emit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._apply_text(self.width())
+
+
 class TaskRowWidget(QWidget):
     """Egy feladat-sor: pipa/gomb + gazdag-szöveges (HTML) tartalom + szerkesztés/törlés."""
 
@@ -319,6 +407,7 @@ class TaskRowWidget(QWidget):
     details_requested = Signal(int)
     delete_requested = Signal(int)
     move_requested = Signal(int, int)  # (task_id, irány: -1 = fel, +1 = le)
+    size_changed = Signal()  # a cím sorainak száma változott -> a sor magassága is
 
     def __init__(
         self,
@@ -384,15 +473,17 @@ class TaskRowWidget(QWidget):
             done_label.setStyleSheet("color: #2e7d32; font-weight: bold;")
             layout.addWidget(done_label)
 
-        self.label = QLabel()
-        self.label.setText(task.title)
-        self.label.setWordWrap(True)
+        self.label = ElidedTitleLabel(task.title)
+        self.label.lines_changed.connect(self.size_changed)
         layout.addWidget(self.label, 1)
 
-        if mode == "pending" and task.created_at:
-            created_label = QLabel(tr("project.task.created_at", date=task.created_at))
-            created_label.setStyleSheet("color: #888;")
-            layout.addWidget(created_label)
+        # A felvétel dátuma tooltipben jelenik meg (a sor bármely pontján), nem
+        # külön címkeként - így nem foglal helyet a sorban. A gyerek-widgetek
+        # (címke, gombok) tooltip nélkül a szülő tooltipjét öröklik.
+        if mode in ("pending", "in_progress") and task.created_at:
+            created_tip = tr("project.task.created_at", date=task.created_at)
+            self.setToolTip(created_tip)
+            self.label.set_extra_tooltip(created_tip)
 
         if mode != "done":
             details_btn = QPushButton(tr("common.details"))

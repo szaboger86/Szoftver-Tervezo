@@ -20,4 +20,4 @@ patch (0.3.0 → 0.3.1): javítás, bugfix, apró finomítás — pl. a set_task
 """
 
 APP_VERSION = "0.14.2"
-BUILD_CHANNEL = "preview"  # "dev" | "preview" | "stable"
+BUILD_CHANNEL = "dev"  # "dev" | "preview" | "stable"
