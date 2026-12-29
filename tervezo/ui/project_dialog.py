@@ -13,8 +13,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtCore import QRect, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -30,6 +30,8 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
     QTabWidget,
     QTextEdit,
     QVBoxLayout,
@@ -54,6 +56,102 @@ from .widgets import (
     TaskRowWidget,
     build_richtext_toolbar,
 )
+
+class MilestoneDelegate(QStyledItemDelegate):
+    """Mérföldkő-elem rajzolása: félkövér cím + dátum, alatta a leírás rövidítve."""
+
+    _PAD = 6
+    _DESC_LINES = 2
+    SELECTED_BG = QColor("#1c4f9c")  # sötétkék kijelölés
+    SELECTED_FG = QColor("#ffffff")
+    HOVER_BG = QColor("#cfd2d6")  # sötétebb szürke hover
+
+    def _desc_font(self, base: QFont) -> QFont:
+        f = QFont(base)
+        f.setPointSizeF(max(base.pointSizeF() - 1, 6))
+        return f
+
+    def sizeHint(self, option, index) -> QSize:
+        m = index.data(Qt.ItemDataRole.UserRole)
+        title_h = QFontMetrics(option.font).lineSpacing()
+        h = self._PAD * 2 + title_h
+        if m is not None and (m.description or "").strip():
+            h += QFontMetrics(self._desc_font(option.font)).lineSpacing() * self._DESC_LINES
+        return QSize(0, h)
+
+    def paint(self, painter, option, index) -> None:
+        m = index.data(Qt.ItemDataRole.UserRole)
+        painter.save()
+        self.initStyleOption(option, index)
+        option.text = ""
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        # A hátteret mi rajzoljuk, hogy a rendszertéma ne írja felül.
+        if selected:
+            painter.fillRect(option.rect, self.SELECTED_BG)
+            main = self.SELECTED_FG
+        else:
+            if hovered:
+                painter.fillRect(option.rect, self.HOVER_BG)
+            main = option.palette.color(QPalette.ColorRole.Text)
+        if m is not None:
+            dim = QColor(main)
+            dim.setAlphaF(0.8)
+            r = option.rect.adjusted(self._PAD, self._PAD, -self._PAD, -self._PAD)
+
+            bold = QFont(option.font)
+            bold.setBold(True)
+            painter.setFont(bold)
+            painter.setPen(main)
+            fm = QFontMetrics(bold)
+            line = fm.lineSpacing()
+            date_w = QFontMetrics(option.font).horizontalAdvance(m.date) + 12
+            painter.drawText(
+                QRect(r.left(), r.top(), r.width() - date_w, line),
+                Qt.AlignmentFlag.AlignVCenter,
+                fm.elidedText(m.title, Qt.TextElideMode.ElideRight, r.width() - date_w),
+            )
+            painter.setFont(option.font)
+            painter.setPen(dim)
+            painter.drawText(
+                QRect(r.right() - date_w, r.top(), date_w, line),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+                m.date,
+            )
+
+            desc = (m.description or "").strip()
+            if desc:
+                dfont = self._desc_font(option.font)
+                painter.setFont(dfont)
+                dfm = QFontMetrics(dfont)
+                dline = dfm.lineSpacing()
+                painter.drawText(
+                    QRect(r.left(), r.top() + line, r.width(), dline * self._DESC_LINES),
+                    int(Qt.AlignmentFlag.AlignTop) | int(Qt.TextFlag.TextWordWrap),
+                    self._clip(desc, dfm, r.width()),
+                )
+        painter.restore()
+
+    def _clip(self, text: str, fm: QFontMetrics, width: int) -> str:
+        """Legfeljebb _DESC_LINES sor, az utolsó "…"-tal vágva."""
+        lines: list[str] = []
+        for para in text.split("\n"):
+            words, cur = para.split(), ""
+            for w in words:
+                trial = f"{cur} {w}".strip()
+                if cur and fm.horizontalAdvance(trial) > width:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = trial
+            lines.append(cur)
+        if len(lines) > self._DESC_LINES:
+            lines = lines[: self._DESC_LINES]
+            lines[-1] = fm.elidedText(lines[-1] + " …", Qt.TextElideMode.ElideRight, width)
+        else:
+            lines[-1:] = [fm.elidedText(lines[-1], Qt.TextElideMode.ElideRight, width)] if lines else []
+        return "\n".join(lines)
+
 
 DOCUMENTS_TAB_INDEX = (
     5  # Áttekintés(0), Napló(1), Következő(2), Folyamatban(3), Kész(4), Dokumentumok(5)
@@ -373,6 +471,9 @@ class ProjectDetailsWidget(QWidget):
         form.addRow(tr("project.end_date_label"), self.end_date_edit)
 
         self.milestone_list = QListWidget()
+        self.milestone_list.setItemDelegate(MilestoneDelegate(self.milestone_list))
+        self.milestone_list.setMouseTracking(True)
+        self.milestone_list.itemDoubleClicked.connect(self._on_edit_milestone)
         form.addRow(tr("project.milestones_label"), self.milestone_list)
 
         ms_buttons = QHBoxLayout()
@@ -471,8 +572,12 @@ class ProjectDetailsWidget(QWidget):
     def _reload_milestones(self) -> None:
         self.milestone_list.clear()
         for m in self.profile_data.milestones:
-            item = QListWidgetItem(f"{m.date} — {m.title}")
+            item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, m)
+            tip = f"{m.date} — {m.title}"
+            if m.description.strip():
+                tip += f"\n\n{m.description.strip()}"
+            item.setToolTip(tip)
             self.milestone_list.addItem(item)
 
     def _on_add_milestone(self) -> None:
@@ -482,6 +587,19 @@ class ProjectDetailsWidget(QWidget):
             if milestone:
                 self.profile_data.milestones.append(milestone)
                 self._reload_milestones()
+
+    def _on_edit_milestone(self, item: QListWidgetItem) -> None:
+        milestone = item.data(Qt.ItemDataRole.UserRole)
+        dlg = MilestoneDialog(self, milestone)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        edited = dlg.get_milestone()
+        if edited:
+            # helyben frissítünk, hogy az ismeretlen (extra) mezők megmaradjanak
+            milestone.date = edited.date
+            milestone.title = edited.title
+            milestone.description = edited.description
+            self._reload_milestones()
 
     def _on_remove_milestone(self) -> None:
         item = self.milestone_list.currentItem()

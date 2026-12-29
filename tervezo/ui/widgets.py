@@ -756,8 +756,9 @@ class MilestoneDialog(QDialog):
         layout.addRow(tr("widgets.milestone_name_label"), self.title_edit)
 
         self.desc_edit = QPlainTextEdit(milestone.description if milestone else "")
-        self.desc_edit.setFixedHeight(80)
+        self.desc_edit.setMinimumHeight(120)
         layout.addRow(tr("widgets.milestone_description_label"), self.desc_edit)
+        self.resize(460, 340)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
