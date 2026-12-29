@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 from settings.settings import (
     SettingsDialog,
+    get_card_status_style,
     get_close_to_tray,
     get_project_view_mode,
     get_splitter_sizes,
@@ -77,6 +78,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._build_menu()
         self._build_toolbar()
+        self._apply_status_style(initial=True)
         self._build_status_bar()
         self.retranslate_ui()
 
@@ -140,9 +142,11 @@ class MainWindow(QMainWindow):
     # ---------- UI ----------
     def _build_ui(self) -> None:
         self.scroll_area = QScrollArea()
+        self.scroll_area.setObjectName("CardsScroll")
         self.scroll_area.setWidgetResizable(True)
 
         self.cards_container = QWidget()
+        self.cards_container.setObjectName("CardsContainer")
         self.flow_layout = FlowLayout(self.cards_container, margin=12, spacing=12)
 
         self.scroll_area.setWidget(self.cards_container)
@@ -201,7 +205,6 @@ class MainWindow(QMainWindow):
 
         self.status_legend = StatusLegendWidget(self)
         self.status_legend.closed.connect(self._on_status_legend_closed)
-        self.status_legend.show()
         # A pozíció (ha nincs elmentett) az alsó sarokhoz igazodik – ezt csak
         # azután érdemes véglegesíteni, hogy a MainWindow felvette a végleges
         # (pl. maximalizált) méretét, ezért egy körrel később futtatjuk.
@@ -486,6 +489,8 @@ class MainWindow(QMainWindow):
 
             self._reset_sidebar_placeholder()
             self._apply_view_mode_visibility()
+            self._apply_status_style()
+            self.reload_cards()
 
     def _build_toolbar(self) -> None:
         self.toolbar = QToolBar("", self)
@@ -590,6 +595,21 @@ class MainWindow(QMainWindow):
         pos.setY(pos.y() - popup.sizeHint().height() + margin)
         popup.move(pos)
         popup.show()
+
+    def _apply_status_style(self, initial: bool = False) -> None:
+        """A kártya-státusz beállításhoz igazítja a lebegő színmagyarázót.
+
+        'label' módban (pötty + felirat) a panel felesleges: elrejtjük, és az
+        eszköztáros visszahozó gomb is eltűnik. 'dot' módban a panel látszik.
+        """
+        if get_card_status_style() == "label":
+            self.status_legend.hide()
+            self.act_show_status_legend.setVisible(False)
+        elif initial or not self.act_show_status_legend.isVisible():
+            # Ha a felhasználó korábban maga zárta be (gomb látszik), azt nem
+            # nyitjuk vissza; különben megjelenítjük.
+            self.status_legend.show_and_raise()
+            self.act_show_status_legend.setVisible(False)
 
     def _on_status_legend_closed(self) -> None:
         self.act_show_status_legend.setVisible(True)
