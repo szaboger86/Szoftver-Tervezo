@@ -69,6 +69,14 @@ def get_theme() -> str:
     return theme if theme in ("light", "dark") else "light"
 
 
+def get_card_status_style() -> str:
+    """Státusz a projekt-kártyákon: 'dot' (csak pötty + lebegő színmagyarázó
+    panel, ez az alapérték) vagy 'label' (pötty + felirat, panel nélkül)."""
+    data = load_settings()
+    style = data.get("card_status_style")
+    return style if style in ("dot", "label") else "dot"
+
+
 def get_project_view_mode() -> str:
     """Visszaadja a projekt-megnyitás nézetmódját: 'dialog' vagy 'sidebar'."""
     data = load_settings()
@@ -416,6 +424,18 @@ class SettingsDialog(QDialog):
             self.theme_combo.setCurrentIndex(current_idx)
 
         layout.addRow(tr("settings.theme.label"), self.theme_combo)
+
+        self.card_status_combo = QComboBox()
+        self.card_status_combo.addItem(
+            tr("settings.card_status.dot"), userData="dot"
+        )
+        self.card_status_combo.addItem(
+            tr("settings.card_status.label"), userData="label"
+        )
+        idx = self.card_status_combo.findData(get_card_status_style())
+        if idx >= 0:
+            self.card_status_combo.setCurrentIndex(idx)
+        layout.addRow(tr("settings.card_status.label_row"), self.card_status_combo)
         return page
 
     def _build_view_mode_page(self) -> QWidget:
@@ -909,6 +929,10 @@ class SettingsDialog(QDialog):
         if selected_theme and selected_theme != data.get("theme"):
             data["theme"] = selected_theme
             self._apply_theme_live(selected_theme)
+
+        selected_card_status = self.card_status_combo.currentData()
+        if selected_card_status:
+            data["card_status_style"] = selected_card_status
 
         data["close_to_tray"] = self.close_to_tray_checkbox.isChecked()
         data["trash_auto_purge_enabled"] = self.trash_auto_purge_checkbox.isChecked()

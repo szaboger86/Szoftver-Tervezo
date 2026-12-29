@@ -41,6 +41,18 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.theme.label": {"hu": "Téma:", "en": "Theme:"},
     "settings.theme.light": {"hu": "Világos", "en": "Light"},
     "settings.theme.dark": {"hu": "Sötét", "en": "Dark"},
+    "settings.card_status.label_row": {
+        "hu": "Státusz a kártyákon:",
+        "en": "Status on cards:",
+    },
+    "settings.card_status.dot": {
+        "hu": "Csak színes pötty (lebegő színmagyarázóval)",
+        "en": "Color dot only (with floating legend)",
+    },
+    "settings.card_status.label": {
+        "hu": "Pötty + felirat (színmagyarázó nélkül)",
+        "en": "Dot + label (no legend)",
+    },
     "settings.placeholder.general": {
         "hu": "Általános beállítások – hamarosan.",
         "en": "General settings – coming soon.",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -41,6 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from settings.settings import get_card_status_style
 from settings.translations import tr
 
 from ..core.documents import get_document_icon
@@ -49,6 +51,15 @@ from ..core.models import Milestone, Project, ProjectStatus, TaskItem
 CARD_WIDTH = 200
 CARD_HEIGHT = 220
 PHOTO_HEIGHT = 100
+
+
+def project_monogram(name: str) -> str:
+    """A projektnév első két szavának kezdőbetűi (pl. "Linux Disk Manager" -> "LD",
+    "Alap_projekt" -> "AP", "Build" -> "B"). Szóhatár: minden nem betű/szám jel.
+    Ha a névből nem jön ki betű, a régi mappa-ikon marad."""
+    words = [w for w in re.split(r"[\W_]+", name) if w]
+    letters = "".join(w[0] for w in words[:2]).upper()
+    return letters or "📁"
 
 
 class ProjectCard(QFrame):
@@ -76,9 +87,11 @@ class ProjectCard(QFrame):
         self.photo_label.setStyleSheet(
             "background-color: rgba(127,127,127,40); border-radius: 4px;"
         )
-        self.photo_label.setText("📁")
+        # Borítókép nélkül a projekt monogramja látszik (a kép később felülírja)
+        self.photo_label.setText(project_monogram(project.name))
         self.photo_label.setStyleSheet(
-            self.photo_label.styleSheet() + "font-size: 32px;"
+            self.photo_label.styleSheet()
+            + "font-size: 36px; font-weight: 600; color: rgba(127,127,127,170);"
         )
         layout.addWidget(self.photo_label)
 
@@ -96,15 +109,7 @@ class ProjectCard(QFrame):
         name_label.setStyleSheet("font-weight: bold;")
         name_label.setWordWrap(True)
 
-        status_dot = QLabel()
-        status_dot.setFixedSize(14, 14)
-        status_dot.setStyleSheet(
-            f"background-color: {project.status.color}; border-radius: 7px;"
-        )
-        status_dot.setToolTip(project.status.label)
-
         header.addWidget(name_label, 1)
-        header.addWidget(status_dot, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         desc_text = project.description or project.purpose
@@ -112,6 +117,40 @@ class ProjectCard(QFrame):
         desc_label.setWordWrap(True)
         desc_label.setStyleSheet("font-size: 11px;")
         layout.addWidget(desc_label, 1)
+
+        # Státusz a kártya alján: pötty, a beállítástól függően felirattal is.
+        # Felirattal együtt kitöltött, lekerekített jelvény (pill) a státusz színében.
+        status_row = QHBoxLayout()
+        status_row.setContentsMargins(0, 0, 0, 0)
+        status_dot = QLabel()
+        status_dot.setFixedSize(10, 10)
+        status_dot.setStyleSheet(
+            f"background-color: {project.status.color}; border-radius: 5px;"
+        )
+        status_dot.setToolTip(project.status.label)
+        status_row.addStretch(1)
+
+        if get_card_status_style() == "label":
+            color = QColor(project.status.color)
+            pill = QFrame()
+            pill.setObjectName("StatusPill")
+            pill.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+            pill.setStyleSheet(
+                "#StatusPill {"
+                f" background-color: rgba({color.red()}, {color.green()}, {color.blue()}, 55);"
+                " border-radius: 8px; }"
+            )
+            pill_layout = QHBoxLayout(pill)
+            pill_layout.setContentsMargins(8, 2, 10, 2)
+            pill_layout.setSpacing(6)
+            pill_layout.addWidget(status_dot, 0, Qt.AlignmentFlag.AlignVCenter)
+            status_text = QLabel(project.status.label)
+            status_text.setStyleSheet("font-size: 11px;")
+            pill_layout.addWidget(status_text)
+            status_row.addWidget(pill)
+        else:
+            status_row.addWidget(status_dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(status_row)
 
     def _load_cover_photo(self) -> None:
         pixmap: QPixmap | None = None
