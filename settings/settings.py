@@ -233,6 +233,7 @@ class SettingsDialog(QDialog):
         start_page: str | None = None,
     ) -> None:
         super().__init__(parent)
+        self.setObjectName("SettingsDialog")
         # Adatszinkron (tervezo/ui/data_sync_ui.py vezérlője) – a „Szinkronizálás” laphoz;
         # start_page="sync": rögtön ezen a lapon nyílik (pl. ha még nincs beállítva)
         self._sync = sync_controller

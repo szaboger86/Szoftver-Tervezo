@@ -508,6 +508,25 @@ QProgressBar::chunk {
     background-color: transparent;
 }
 
+/* ---------- Szürkés háttér: Beállítások + főablak bal (kártya) oldala ----------
+   A jobb oldali oldalsáv nem tartozik ide, az az általános alapszínt kapja.
+   A "leaf" widgetek átlátszóak, hogy ne rajzoljanak külön foltot a szürkére. */
+
+#SettingsDialog,
+#SettingsDialog QStackedWidget > QWidget,
+#CardsContainer,
+#CardsScroll,
+#CardsScroll > QWidget {
+    background-color: #eff0f1;
+}
+
+#SettingsDialog QLabel,
+#SettingsDialog QCheckBox,
+#SettingsDialog QRadioButton,
+#SettingsDialog QGroupBox {
+    background-color: transparent;
+}
+
 
 /* ---------- Lebegő StatusLegendWidget kártya ---------- */
 

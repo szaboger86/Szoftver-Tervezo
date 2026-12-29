@@ -142,9 +142,11 @@ class MainWindow(QMainWindow):
     # ---------- UI ----------
     def _build_ui(self) -> None:
         self.scroll_area = QScrollArea()
+        self.scroll_area.setObjectName("CardsScroll")
         self.scroll_area.setWidgetResizable(True)
 
         self.cards_container = QWidget()
+        self.cards_container.setObjectName("CardsContainer")
         self.flow_layout = FlowLayout(self.cards_container, margin=12, spacing=12)
 
         self.scroll_area.setWidget(self.cards_container)
