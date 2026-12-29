@@ -6,7 +6,7 @@ import json
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import Property, QPropertyAnimation, Qt, QUrl
+from PySide6.QtCore import Property, QPropertyAnimation, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -67,6 +67,14 @@ def get_theme() -> str:
     data = load_settings()
     theme = data.get("theme")
     return theme if theme in ("light", "dark") else "light"
+
+
+def get_card_status_style() -> str:
+    """Státusz a projekt-kártyákon: 'dot' (csak pötty + lebegő színmagyarázó
+    panel, ez az alapérték) vagy 'label' (pötty + felirat, panel nélkül)."""
+    data = load_settings()
+    style = data.get("card_status_style")
+    return style if style in ("dot", "label") else "dot"
 
 
 def get_project_view_mode() -> str:
@@ -225,6 +233,7 @@ class SettingsDialog(QDialog):
         start_page: str | None = None,
     ) -> None:
         super().__init__(parent)
+        self.setObjectName("SettingsDialog")
         # Adatszinkron (tervezo/ui/data_sync_ui.py vezérlője) – a „Szinkronizálás” laphoz;
         # start_page="sync": rögtön ezen a lapon nyílik (pl. ha még nincs beállítva)
         self._sync = sync_controller
@@ -264,7 +273,8 @@ class SettingsDialog(QDialog):
         self.category_tree = QTreeWidget()
         self.category_tree.setObjectName("SettingsCategoryTree")
         self.category_tree.setHeaderHidden(True)
-        self.category_tree.setFixedWidth(180)
+        self.category_tree.setFixedWidth(190)
+        self.category_tree.setIconSize(QSize(18, 18))
         content_layout.addWidget(self.category_tree)
 
         # --- Jobb oldal: a kiválasztott kategóriának megfelelő tartalom ---
@@ -296,36 +306,51 @@ class SettingsDialog(QDialog):
         #       <projekt2>
         #       ...
         general_item = self._add_top_category(
-            tr("settings.category.general"), self._build_general_page()
+            tr("settings.category.general"),
+            self._build_general_page(),
+            "configure",
         )
         appearance_item = self._add_top_category(
-            tr("settings.category.appearance"), self._build_appearance_page()
+            tr("settings.category.appearance"),
+            self._build_appearance_page(),
+            "view-visible",
         )
         self._add_child_category(
             appearance_item,
             tr("settings.category.language"),
             self._build_language_page(),
+            "languages",
         )
         self._add_child_category(
             appearance_item,
             tr("settings.category.theme"),
             self._build_theme_page(),
+            "draw-brush",
         )
         self._add_child_category(
             appearance_item,
             tr("settings.category.sidebar_mode"),
             self._build_view_mode_page(),
+            "view-split-left-right",
         )
-        self._add_top_category(tr("settings.category.tasks"), self._build_tasks_page())
-        self._add_top_category(tr("settings.category.trash"), self._build_trash_page())
+        self._add_top_category(
+            tr("settings.category.tasks"), self._build_tasks_page(), "view-task"
+        )
+        self._add_top_category(
+            tr("settings.category.trash"), self._build_trash_page(), "user-trash"
+        )
         sync_item = None
         self._sync_item = None
         if self._sync is not None:
-            sync_item = self._add_top_category(tr("settings.category.sync"), self._build_sync_page())
+            sync_item = self._add_top_category(
+                tr("settings.category.sync"), self._build_sync_page(), "folder-sync"
+            )
             self._sync_item = sync_item
 
         projects_item = self._add_top_category(
-            tr("settings.category.projects"), self._build_projects_overview_page()
+            tr("settings.category.projects"),
+            self._build_projects_overview_page(),
+            "document-open-folder",
         )
         self._build_project_child_categories(projects_item)
 
@@ -343,17 +368,47 @@ class SettingsDialog(QDialog):
         button_box.rejected.connect(self.reject)
         main_layout.addWidget(button_box)
 
-    def _add_top_category(self, name: str, page: QWidget) -> QTreeWidgetItem:
+    def _category_icon(self, icon_name: str | None) -> QIcon:
+        """Téma-ikon a kategóriához, a téma szövegszínére festve.
+
+        A Breeze egyszínű ikonjai sötét témában a sötét háttéren alig látszanának,
+        ezért egyszínűre (a fa szövegszínére) színezzük őket. Ha a témában nincs
+        ilyen ikon, üres ikont adunk (nem hiba).
+        """
+        if not icon_name:
+            return QIcon()
+        icon = QIcon.fromTheme(icon_name)
+        if icon.isNull():
+            return QIcon()
+        pixmap = icon.pixmap(QSize(36, 36))  # 2x a 18 px-es megjelenítéshez
+        if pixmap.isNull():
+            return icon
+        color = QColor("#e6ebf3" if get_theme() == "dark" else "#1e2633")
+        painter = QPainter(pixmap)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        painter.fillRect(pixmap.rect(), color)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _add_top_category(
+        self, name: str, page: QWidget, icon: str | None = None
+    ) -> QTreeWidgetItem:
         item = QTreeWidgetItem([name])
+        item.setIcon(0, self._category_icon(icon))
         self.category_tree.addTopLevelItem(item)
         self.pages.addWidget(page)
         item.setData(0, Qt.ItemDataRole.UserRole, self.pages.count() - 1)
         return item
 
     def _add_child_category(
-        self, parent_item: QTreeWidgetItem, name: str, page: QWidget
+        self,
+        parent_item: QTreeWidgetItem,
+        name: str,
+        page: QWidget,
+        icon: str | None = None,
     ) -> QTreeWidgetItem:
         item = QTreeWidgetItem([name])
+        item.setIcon(0, self._category_icon(icon))
         parent_item.addChild(item)
         self.pages.addWidget(page)
         item.setData(0, Qt.ItemDataRole.UserRole, self.pages.count() - 1)
@@ -416,6 +471,18 @@ class SettingsDialog(QDialog):
             self.theme_combo.setCurrentIndex(current_idx)
 
         layout.addRow(tr("settings.theme.label"), self.theme_combo)
+
+        self.card_status_combo = QComboBox()
+        self.card_status_combo.addItem(
+            tr("settings.card_status.dot"), userData="dot"
+        )
+        self.card_status_combo.addItem(
+            tr("settings.card_status.label"), userData="label"
+        )
+        idx = self.card_status_combo.findData(get_card_status_style())
+        if idx >= 0:
+            self.card_status_combo.setCurrentIndex(idx)
+        layout.addRow(tr("settings.card_status.label_row"), self.card_status_combo)
         return page
 
     def _build_view_mode_page(self) -> QWidget:
@@ -778,6 +845,7 @@ class SettingsDialog(QDialog):
                 parent_item,
                 project.name,
                 self._build_project_settings_page(project_dir),
+                "folder-symbolic",
             )
 
     def _build_project_settings_page(self, project_dir: Path) -> QWidget:
@@ -909,6 +977,10 @@ class SettingsDialog(QDialog):
         if selected_theme and selected_theme != data.get("theme"):
             data["theme"] = selected_theme
             self._apply_theme_live(selected_theme)
+
+        selected_card_status = self.card_status_combo.currentData()
+        if selected_card_status:
+            data["card_status_style"] = selected_card_status
 
         data["close_to_tray"] = self.close_to_tray_checkbox.isChecked()
         data["trash_auto_purge_enabled"] = self.trash_auto_purge_checkbox.isChecked()
