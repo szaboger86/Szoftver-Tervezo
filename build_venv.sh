@@ -16,6 +16,12 @@
 #      újraépíti – a venv abszolút útvonalakat tárol, áthelyezve nem működik.
 #   3. pip frissítése, requirements.txt telepítése, gyors importellenőrzés.
 #
+# Opció (projektenként): ha a requirements.txt-ben szerepel egy
+# "# system-site-packages" sor, a venv --system-site-packages-szel épül, vagyis
+# látja a rendszer (apt) csomagjait. Pl. a Tervező a rendszer PySide6-ját
+# használja (Breeze/Oxygen stílus csak onnan érhető el) - ilyenkor a PySide6
+# NEM kerül a requirements.txt-be. Jelölősor nélkül minden marad a régi.
+#
 # Indítható: terminálból, a mellette lévő build_venv.desktop-pal, vagy a
 # PyStudio Mini „Telepítés” gombjával / Futtatás menüjéből.
 
@@ -115,7 +121,12 @@ fi
 
 if [ ! -e "$VENV_DIR" ]; then
     echo "==> Új .venv létrehozása"
-    "$PYTHON_BIN" -m venv --prompt "$PROJECT" "$VENV_DIR"
+    VENV_ARGS=()
+    if grep -qiE '^ *# *system-site-packages' "$REQ_FILE"; then
+        echo "    (requirements.txt kéri: --system-site-packages)"
+        VENV_ARGS+=(--system-site-packages)
+    fi
+    "$PYTHON_BIN" -m venv "${VENV_ARGS[@]}" --prompt "$PROJECT" "$VENV_DIR"
 fi
 
 # --- 3. Csomagok -------------------------------------------------------------------
@@ -125,7 +136,7 @@ echo "==> pip frissítése"
 echo "==> ${REQ_FILE} telepítése"
 "$VENV_DIR/bin/python" -m pip install -r "$REQ_FILE"
 
-if grep -qi '^ *pyside6' "$REQ_FILE"; then
+if grep -qi '^ *pyside6' "$REQ_FILE" || grep -qiE '^ *# *system-site-packages' "$REQ_FILE"; then
     echo "==> Gyors ellenőrzés (PySide6)"
     "$VENV_DIR/bin/python" -c "import PySide6; print('    PySide6 OK:', PySide6.__version__)"
 fi
