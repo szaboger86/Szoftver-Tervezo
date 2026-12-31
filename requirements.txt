@@ -1,9 +1,9 @@
-# A pyside6 verzió szándékosan követi a csomagolt .deb tényleges
-# függőségét (packaging/deb/control.in: python3-pyside6.qtcore/qtgui/
-# qtwidgets, rendszer/apt-os csomag, verzió-megkötés nélkül) - ne a
-# PyPI legfrissebb verziójára pinneld, hanem arra, ami ténylegesen
-# települ a célrendszeren (jelenleg Debian 13/trixie: 6.8.2.1-4).
-pyside6==6.8.2.1
-pyside6_addons==6.8.2.1
-pyside6_essentials==6.8.2.1
+# system-site-packages
+# A PySide6 szándékosan NINCS itt: a venv a rendszer (apt) PySide6-át használja,
+# ami a csomagolt .deb tényleges függősége (packaging/deb/control.in:
+# python3-pyside6.qtcore/qtgui/qtwidgets), és csak onnan érhető el a Breeze és
+# az Oxygen Qt-stílus. Telepítés: sudo apt install python3-pyside6.qtcore
+# python3-pyside6.qtgui python3-pyside6.qtwidgets (+ opcionálisan
+# kde-style-breeze, kde-style-oxygen-qt6).
+# A pyside6 pip-es változata elfedné a rendszerit, ezért ne kerüljön ide.
 ruff==0.14.1
