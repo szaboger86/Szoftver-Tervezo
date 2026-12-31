@@ -1,0 +1,99 @@
+/* Natív (Breeze / Oxygen) stílusok kiegészítése.
+   CSAK az egyedi elemekre vonatkozik (kártyák, jelvények) - gombot, fület,
+   beviteli mezőt, menüt a Qt stílus rajzol. A színek a QPalette-ből jönnek
+   (palette(...)), így világos és sötét módban is olvashatók.
+   Placeholderek (theme.py cseréli): {{BADGE_OK}}, {{BADGE_WARN}}, {{GOOD}},
+   {{INPROGRESS_BG}}, {{INPROGRESS_LINE}}. */
+
+#ProjectCard,
+#StatusLegendWidget,
+#TaskOverviewCard {
+    background-color: palette(base);
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+}
+
+#ProjectCard:hover {
+    border-color: palette(highlight);
+}
+
+#ProjectCard QLabel,
+#StatusLegendWidget QLabel {
+    background-color: transparent;
+}
+
+#TaskOverviewPopup {
+    background-color: transparent;
+    border: none;
+}
+
+#TaskOverviewHeader {
+    background-color: palette(mid);
+    color: palette(window-text);
+    font-weight: bold;
+    padding: 8px 12px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+#TaskOverviewRow {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+#TaskOverviewRow:hover {
+    background-color: palette(midlight);
+}
+
+#ChannelBadgeStable {
+    color: {{BADGE_OK}};
+    font-weight: bold;
+    border: 1px solid {{BADGE_OK}};
+    border-radius: 4px;
+    padding: 3px 10px;
+}
+
+#ChannelBadgePreview {
+    color: {{BADGE_WARN}};
+    font-weight: bold;
+    border: 1px solid {{BADGE_WARN}};
+    border-radius: 4px;
+    padding: 3px 10px;
+}
+
+#TopInProgressLabel {
+    color: {{GOOD}};
+    font-weight: 600;
+}
+
+#InProgressBar {
+    background-color: {{INPROGRESS_BG}};
+    border-bottom: 1px solid {{INPROGRESS_LINE}};
+}
+
+/* Kártya-terület (bal oldal): kissé "lebegő" panel - lekerekített, keretes,
+   vastagabb alsó éllel, körben kis hézaggal. */
+#CardsScroll {
+    margin: 6px 3px 6px 6px;
+    border: 1px solid palette(mid);
+    border-bottom: 3px solid palette(dark);
+    border-radius: 8px;
+    background-color: palette(alternate-base);
+}
+
+#CardsScroll > QWidget,
+#CardsContainer {
+    background-color: transparent;
+    border-radius: 8px;
+}
+
+/* Állapotsor: elváljon a fölötte lévő tartalomtól. */
+QStatusBar {
+    background-color: palette(midlight);
+    border-top: 1px solid palette(mid);
+}
+
+QStatusBar::item {
+    border: none;
+}

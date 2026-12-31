@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication
 
 from config import APP_VERSION, BUILD_CHANNEL, ICON_PATH
 from settings import apply_saved_language
-from settings.settings import get_log_level, get_theme
+from settings.settings import get_log_level, get_theme_mode, get_theme_style
 from tervezo.core.app_logging import (
     CRASH_LOG,
     LOG_DIR,
@@ -51,7 +51,7 @@ def main() -> int:
 
     logging.info("QApplication létrejött")
 
-    apply_theme(app, get_theme())
+    apply_theme(app, get_theme_mode(), get_theme_style())
     logging.info("Téma alkalmazva")
 
     # Wayland: az app-id a .desktop fájl neve (a csomagoló: tervezo / tervezo-preview).

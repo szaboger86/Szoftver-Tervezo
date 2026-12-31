@@ -62,11 +62,23 @@ def apply_saved_language() -> None:
         set_language(lang)
 
 
-def get_theme() -> str:
-    """Visszaadja a mentett témát: 'light' vagy 'dark' (alapból 'light')."""
+def get_theme_mode() -> str:
+    """Mentett mód: 'light' vagy 'dark' (alapból 'light'). A régi "theme"
+    kulcsot is elfogadja (korábbi verziók beállításai)."""
     data = load_settings()
-    theme = data.get("theme")
-    return theme if theme in ("light", "dark") else "light"
+    mode = data.get("theme_mode", data.get("theme"))
+    return mode if mode in ("light", "dark") else "light"
+
+
+def get_theme_style() -> str:
+    """Mentett téma-stílus: 'default', 'breeze' vagy 'oxygen' (alapból 'default')."""
+    style = load_settings().get("theme_style")
+    return style if style in ("default", "breeze", "oxygen") else "default"
+
+
+def get_theme() -> str:
+    """Kompatibilitási alias: a mentett mód ('light' / 'dark')."""
+    return get_theme_mode()
 
 
 def get_card_status_style() -> str:
@@ -471,6 +483,17 @@ class SettingsDialog(QDialog):
             self.theme_combo.setCurrentIndex(current_idx)
 
         layout.addRow(tr("settings.theme.label"), self.theme_combo)
+
+        from tervezo.ui.theme import available_styles
+
+        self.theme_style_combo = QComboBox()
+        for style_name in available_styles():
+            self.theme_style_combo.addItem(
+                tr(f"settings.theme.style_{style_name}"), userData=style_name
+            )
+        style_idx = self.theme_style_combo.findData(get_theme_style())
+        self.theme_style_combo.setCurrentIndex(max(style_idx, 0))
+        layout.addRow(tr("settings.theme.style_label"), self.theme_style_combo)
 
         self.card_status_combo = QComboBox()
         self.card_status_combo.addItem(
@@ -935,7 +958,7 @@ class SettingsDialog(QDialog):
 
         return True
 
-    def _apply_theme_live(self, theme: str) -> None:
+    def _apply_theme_live(self, theme: str, style: str) -> None:
         """Azonnal alkalmazza az új témát a futó alkalmazásra, újraindítás
         nélkül - a QSS élőben cserélhető a már létrehozott widgeteken is.
         """
@@ -945,7 +968,7 @@ class SettingsDialog(QDialog):
 
         app = QApplication.instance()
         if app is not None:
-            apply_theme(app, theme)
+            apply_theme(app, theme, style)
 
     def accept(self) -> None:
         if self._only_trash:
@@ -974,9 +997,14 @@ class SettingsDialog(QDialog):
         if selected_view_mode:
             data["project_view_mode"] = selected_view_mode
 
-        if selected_theme and selected_theme != data.get("theme"):
-            data["theme"] = selected_theme
-            self._apply_theme_live(selected_theme)
+        selected_style = self.theme_style_combo.currentData() or "default"
+        if selected_theme and (
+            selected_theme != get_theme_mode() or selected_style != get_theme_style()
+        ):
+            data["theme_mode"] = selected_theme
+            data["theme_style"] = selected_style
+            data.pop("theme", None)  # régi kulcs, a theme_mode váltja
+            self._apply_theme_live(selected_theme, selected_style)
 
         selected_card_status = self.card_status_combo.currentData()
         if selected_card_status:
