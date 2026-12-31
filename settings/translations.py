@@ -38,7 +38,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "settings.language.label": {"hu": "Nyelv:", "en": "Language:"},
     "settings.language.hungarian": {"hu": "Magyar", "en": "Hungarian"},
     "settings.language.english": {"hu": "English", "en": "English"},
-    "settings.theme.label": {"hu": "Téma:", "en": "Theme:"},
+    "settings.theme.label": {"hu": "Mód:", "en": "Mode:"},
+    "settings.theme.style_label": {"hu": "Téma:", "en": "Theme:"},
+    "settings.theme.style_default": {"hu": "Alapértelmezett", "en": "Default"},
+    "settings.theme.style_breeze": {"hu": "Breeze", "en": "Breeze"},
+    "settings.theme.style_oxygen": {"hu": "Oxygen", "en": "Oxygen"},
     "settings.theme.light": {"hu": "Világos", "en": "Light"},
     "settings.theme.dark": {"hu": "Sötét", "en": "Dark"},
     "settings.card_status.label_row": {

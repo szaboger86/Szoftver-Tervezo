@@ -667,3 +667,19 @@ QToolTip {
 #InProgressBar {
     background-color: #1c2a1c;
 }
+
+
+/* Kártya-terület (bal oldal): kissé "lebegő" panel */
+#CardsScroll {
+    margin: 6px 3px 6px 6px;
+    border: 1px solid #4d5359;
+    border-bottom: 3px solid #1b1e20;
+    border-radius: 8px;
+    background-color: #31363b;
+}
+
+#CardsScroll > QWidget,
+#CardsContainer {
+    background-color: transparent;
+    border-radius: 8px;
+}
